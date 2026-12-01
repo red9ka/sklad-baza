@@ -1,0 +1,10 @@
+packages: []
+
+nodeLinker: hoisted
+storeDir: .pnpm-store
+packageImportMethod: copy
+strictPeerDependencies: false
+# esbuild ставит готовый бинарник через optional-зависимость;
+# postinstall-скрипт не нужен и намеренно не выполняется.
+allowBuilds:
+  esbuild: false

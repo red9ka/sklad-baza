@@ -1,0 +1,25 @@
+{
+  "port": 8008,
+  "host": "0.0.0.0",
+  "dataDir": "data",
+  "baseUrl": "http://sklad.baza:8008",
+  "sessionTtlHours": 12,
+  "backup": {
+    "enabled": true,
+    "keepDays": 30,
+    "hour": 2
+  },
+  "label": {
+    "widthMm": 64,
+    "heightMm": 34,
+    "cols": 3,
+    "rows": 8,
+    "marginTopMm": 4,
+    "marginLeftMm": 5,
+    "gapMm": 2,
+    "showCode": true,
+    "showLocation": true,
+    "showLines": true,
+    "showUrl": false
+  }
+}

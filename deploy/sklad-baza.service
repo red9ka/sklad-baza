@@ -1,0 +1,33 @@
+[Unit]
+Description=Sklad.Baza — складской учёт (коробки, QR, сборка)
+Documentation=file:///opt/sklad-baza/app/README.md
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=sklad-baza
+Group=sklad-baza
+WorkingDirectory=/opt/sklad-baza/app
+Environment=NODE_ENV=production
+Environment=TZ=Asia/Krasnoyarsk
+Environment=SKLAD_BAZA_DATA_DIR=/opt/sklad-baza/data
+Environment=SKLAD_BAZA_PORT=8008
+Environment=SKLAD_BAZA_HOST=0.0.0.0
+Environment=SKLAD_BAZA_BASE_URL=http://sklad.baza:8008
+ExecStart=/usr/bin/node --disable-warning=ExperimentalWarning server/index.ts
+Restart=always
+RestartSec=3
+TimeoutStopSec=10
+
+# Минимальные привилегии: сервис пишет только в каталог данных.
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/opt/sklad-baza/data
+CapabilityBoundingSet=
+LockPersonality=true
+
+[Install]
+WantedBy=multi-user.target
