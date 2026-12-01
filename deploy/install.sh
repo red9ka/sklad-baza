@@ -95,7 +95,10 @@ mkdir -p /etc/systemd/system/sklad-baza.service.d
 printf '[Service]\nEnvironment=SKLAD_BAZA_PORT=%s\n' "${PORT}" \
   > /etc/systemd/system/sklad-baza.service.d/port.conf
 systemctl daemon-reload
-systemctl enable --now sklad-baza
+systemctl enable sklad-baza
+# enable --now не перезапускает уже работающую службу, а обновление файлов и web/dist
+# без перезапуска даёт рассинхрон: новый интерфейс обращается к старому API.
+systemctl restart sklad-baza
 
 if command -v ufw >/dev/null 2>&1 && ufw status 2>/dev/null | grep -q "Status: active"; then
   echo "Открываю порт ${PORT} в ufw"

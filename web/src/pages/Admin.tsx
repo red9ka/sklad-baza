@@ -577,9 +577,11 @@ function SettingsTab() {
 
   if (state.loading) return <Spinner />;
   if (state.error) return <ErrorBox error={state.error} onRetry={state.reload} />;
-  if (!state.data) return <Empty>Настройки недоступны.</Empty>;
 
-  return <SettingsForm initial={state.data.settings} onSaved={state.reload} />;
+  const settings = state.data?.settings;
+  if (!settings) return <Empty>Настройки недоступны.</Empty>;
+
+  return <SettingsForm initial={settings} onSaved={state.reload} />;
 }
 
 function SettingsForm({ initial, onSaved }: { initial: AppSettings; onSaved: () => void }) {
@@ -589,7 +591,9 @@ function SettingsForm({ initial, onSaved }: { initial: AppSettings; onSaved: () 
   const [timezoneValue, setTimezoneValue] = useState(initial.timezone);
   const [sessionTtlHours, setSessionTtlHours] = useState(String(initial.sessionTtlHours));
   const [label, setLabel] = useState<LabelConfig>(initial.label);
-  const [backup, setBackup] = useState<BackupSchedule>(initial.backup.schedule);
+  // Сервер предыдущей версии мог не присылать расписание копий: тогда показываем
+  // предупреждение вместо падения с «белым экраном».
+  const [backup, setBackup] = useState<BackupSchedule | null>(initial.backup?.schedule ?? null);
   const [error, setError] = useState<unknown>(null);
   const [saved, setSaved] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -603,7 +607,7 @@ function SettingsForm({ initial, onSaved }: { initial: AppSettings; onSaved: () 
     setError(null);
     setSaved(false);
     try {
-      await patch('/api/admin/settings', {
+      const payload: Record<string, unknown> = {
         companyName,
         baseUrl,
         timezone: timezoneValue,
@@ -618,13 +622,16 @@ function SettingsForm({ initial, onSaved }: { initial: AppSettings; onSaved: () 
           marginLeftMm: Number(label.marginLeftMm),
           gapMm: Number(label.gapMm),
         },
-        backup: {
+      };
+      if (backup) {
+        payload.backup = {
           ...backup,
           hour: Number(backup.hour),
           weekday: Number(backup.weekday),
           dayOfMonth: Number(backup.dayOfMonth),
-        },
-      });
+        };
+      }
+      await patch('/api/admin/settings', payload);
       setSaved(true);
       onSaved();
       await refresh();
@@ -728,91 +735,101 @@ function SettingsForm({ initial, onSaved }: { initial: AppSettings; onSaved: () 
         </div>
 
         <h2 style={{ marginTop: 8 }}>Резервные копии</h2>
-        <label className="row" style={{ gap: 8 }}>
-          <input
-            type="checkbox"
-            checked={backup.enabled}
-            style={{ width: 'auto', minHeight: 'auto' }}
-            onChange={(event) => setBackup({ ...backup, enabled: event.target.checked })}
-          />
-          Делать копии автоматически
-        </label>
-        <div className="form-grid">
-          <Field label="Частота">
-            <select
-              value={backup.mode}
-              onChange={(event) =>
-                setBackup({ ...backup, mode: event.target.value as BackupSchedule['mode'] })
-              }
-            >
-              <option value="daily">Каждый день</option>
-              <option value="weekdays">В выбранные дни недели</option>
-              <option value="weekly">Раз в неделю</option>
-              <option value="monthly">Раз в месяц</option>
-            </select>
-          </Field>
-          <Field label="Час (0–23)">
-            <input
-              type="number"
-              min={0}
-              max={23}
-              value={backup.hour}
-              onChange={(event) => setBackup({ ...backup, hour: Number(event.target.value) })}
-            />
-          </Field>
-          {backup.mode === 'weekly' ? (
-            <Field label="День недели">
-              <select
-                value={backup.weekday}
-                onChange={(event) => setBackup({ ...backup, weekday: Number(event.target.value) })}
-              >
-                {WEEKDAYS.map((day) => (
-                  <option key={day.value} value={day.value}>
-                    {day.label}
-                  </option>
-                ))}
-              </select>
-            </Field>
-          ) : null}
-          {backup.mode === 'monthly' ? (
-            <Field label="День месяца" hint="1–28">
+        {backup ? (
+          <>
+            <label className="row" style={{ gap: 8 }}>
               <input
-                type="number"
-                min={1}
-                max={28}
-                value={backup.dayOfMonth}
-                onChange={(event) => setBackup({ ...backup, dayOfMonth: Number(event.target.value) })}
+                type="checkbox"
+                checked={backup.enabled}
+                style={{ width: 'auto', minHeight: 'auto' }}
+                onChange={(event) => setBackup({ ...backup, enabled: event.target.checked })}
               />
-            </Field>
-          ) : null}
-        </div>
-        {backup.mode === 'weekdays' ? (
-          <div className="row">
-            {WEEKDAYS.map((day) => (
-              <label key={day.value} className="row small" style={{ gap: 6 }}>
+              Делать копии автоматически
+            </label>
+            <div className="form-grid">
+              <Field label="Частота">
+                <select
+                  value={backup.mode}
+                  onChange={(event) =>
+                    setBackup({ ...backup, mode: event.target.value as BackupSchedule['mode'] })
+                  }
+                >
+                  <option value="daily">Каждый день</option>
+                  <option value="weekdays">В выбранные дни недели</option>
+                  <option value="weekly">Раз в неделю</option>
+                  <option value="monthly">Раз в месяц</option>
+                </select>
+              </Field>
+              <Field label="Час (0–23)">
                 <input
-                  type="checkbox"
-                  checked={backup.weekdays.includes(day.value)}
-                  style={{ width: 'auto', minHeight: 'auto' }}
-                  onChange={(event) => {
-                    const next = event.target.checked
-                      ? [...backup.weekdays, day.value]
-                      : backup.weekdays.filter((value) => value !== day.value);
-                    setBackup({ ...backup, weekdays: next.sort((a, b) => a - b) });
-                  }}
+                  type="number"
+                  min={0}
+                  max={23}
+                  value={backup.hour}
+                  onChange={(event) => setBackup({ ...backup, hour: Number(event.target.value) })}
                 />
-                {day.label}
-              </label>
-            ))}
-          </div>
-        ) : null}
-        <p className="muted small">
-          {backup.enabled ? describeSchedule(backup) : 'Автоматические копии выключены'}. Хранить:{' '}
-          {initial.backup.keepDays} дней.
-          {initial.backup.nextRunAt
-            ? ` Следующая по текущим настройкам: ${formatDateTime(initial.backup.nextRunAt, timezone)}.`
-            : ''}
-        </p>
+              </Field>
+              {backup.mode === 'weekly' ? (
+                <Field label="День недели">
+                  <select
+                    value={backup.weekday}
+                    onChange={(event) => setBackup({ ...backup, weekday: Number(event.target.value) })}
+                  >
+                    {WEEKDAYS.map((day) => (
+                      <option key={day.value} value={day.value}>
+                        {day.label}
+                      </option>
+                    ))}
+                  </select>
+                </Field>
+              ) : null}
+              {backup.mode === 'monthly' ? (
+                <Field label="День месяца" hint="1–28">
+                  <input
+                    type="number"
+                    min={1}
+                    max={28}
+                    value={backup.dayOfMonth}
+                    onChange={(event) => setBackup({ ...backup, dayOfMonth: Number(event.target.value) })}
+                  />
+                </Field>
+              ) : null}
+            </div>
+            {backup.mode === 'weekdays' ? (
+              <div className="row">
+                {WEEKDAYS.map((day) => (
+                  <label key={day.value} className="row small" style={{ gap: 6 }}>
+                    <input
+                      type="checkbox"
+                      checked={backup.weekdays.includes(day.value)}
+                      style={{ width: 'auto', minHeight: 'auto' }}
+                      onChange={(event) => {
+                        const next = event.target.checked
+                          ? [...backup.weekdays, day.value]
+                          : backup.weekdays.filter((value) => value !== day.value);
+                        setBackup({ ...backup, weekdays: next.sort((a, b) => a - b) });
+                      }}
+                    />
+                    {day.label}
+                  </label>
+                ))}
+              </div>
+            ) : null}
+            <p className="muted small">
+              {backup.enabled ? describeSchedule(backup) : 'Автоматические копии выключены'}. Хранить:{' '}
+              {initial.backup?.keepDays ?? '—'} дней.
+              {initial.backup?.nextRunAt
+                ? ` Следующая по текущим настройкам: ${formatDateTime(initial.backup.nextRunAt, timezone)}.`
+                : ''}
+            </p>
+          </>
+        ) : (
+          <Notice tone="warn">
+            Сервер не прислал расписание резервных копий: обновлён только интерфейс, а служба на
+            сервере работает в старой версии. Перезапустите службу командой{' '}
+            <code>sudo systemctl restart sklad-baza</code> и обновите страницу.
+          </Notice>
+        )}
 
         {error ? <ErrorBox error={error} /> : null}
         {saved ? <Notice tone="ok">Настройки сохранены.</Notice> : null}

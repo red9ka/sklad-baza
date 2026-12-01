@@ -1,6 +1,7 @@
-import { NavLink, Outlet, useNavigate } from 'react-router-dom';
+import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../auth';
 import type { Role } from '../types';
+import { ErrorBoundary } from './ErrorBoundary';
 
 const ROLE_TITLES: Record<Role, string> = {
   admin: 'Администратор',
@@ -29,6 +30,7 @@ const MOBILE_LINKS = [
 export function Layout() {
   const { user, meta, isAdmin, logout } = useAuth();
   const navigate = useNavigate();
+  const location = useLocation();
 
   const handleLogout = async (): Promise<void> => {
     await logout();
@@ -76,7 +78,9 @@ export function Layout() {
       </header>
 
       <main className="container">
-        <Outlet />
+        <ErrorBoundary key={location.pathname}>
+          <Outlet />
+        </ErrorBoundary>
       </main>
 
       <nav className="bottom-nav" aria-label="Мобильная навигация">
