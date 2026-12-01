@@ -247,12 +247,31 @@ export interface BackupInfo {
   createdAt: string;
 }
 
+export type BackupMode = 'daily' | 'weekdays' | 'weekly' | 'monthly';
+
+export interface BackupSchedule {
+  enabled: boolean;
+  mode: BackupMode;
+  hour: number;
+  weekdays: number[];
+  weekday: number;
+  dayOfMonth: number;
+}
+
+export interface BackupStatus {
+  schedule: BackupSchedule;
+  keepDays: number;
+  lastRun: string | null;
+  nextRunAt: string | null;
+}
+
 export interface AppSettings {
   companyName: string;
   baseUrl: string;
   timezone: string;
   sessionTtlHours: number;
   label: LabelConfig;
+  backup: BackupStatus;
 }
 
 export interface Shortage {

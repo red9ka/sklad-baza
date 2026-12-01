@@ -242,6 +242,26 @@ describe('заказы на изготовление, резерв и списа
     assert.equal(cancel.status, 409);
   });
 
+  it('даёт кладовщику те же права на сборку, что и сборщику', async () => {
+    const fixture = await makeFixture();
+    await admin.post(`/api/boxes/${fixture.boxB}/receipt`, {
+      lines: [{ itemId: fixture.partB, qty: '10' }],
+    });
+    createUser(server.db, { login: 'store-ord', role: 'storekeeper' });
+    const store = await loginAs(server, 'store-ord');
+
+    const created = await store.post('/api/orders', { productItemId: fixture.product, qty: '2' });
+    assert.equal(created.status, 201, JSON.stringify(created.data));
+    const orderId = (created.data.order as { id: number }).id;
+
+    const completed = await store.post(`/api/orders/${orderId}/complete`, { qty: '2' });
+    assert.equal(completed.status, 200, JSON.stringify(completed.data));
+    assert.equal((completed.data.order as { status: string }).status, 'done');
+
+    const denied = await store.post('/api/items', { code: 'STORE-ITEM', name: 'Нельзя' });
+    assert.equal(denied.status, 403);
+  });
+
   it('не даёт сборщику работать со справочником и коробками', async () => {
     const fixture = await makeFixture();
     createUser(server.db, { login: 'asm-ord', role: 'assembler' });

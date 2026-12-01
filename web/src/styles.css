@@ -313,6 +313,84 @@ p {
   border-bottom: 0;
 }
 
+/* ---------- содержимое коробки (карточки деталей) ---------- */
+
+.box-layout {
+  display: grid;
+  gap: 14px;
+  grid-template-columns: minmax(0, 2fr) minmax(240px, 1fr);
+}
+
+.part-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.part-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 11px 14px;
+}
+
+.part-main {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.part-code {
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.part-name {
+  font-size: 15px;
+  overflow-wrap: anywhere;
+}
+
+.part-qty {
+  font-size: 19px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.part-unit {
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--muted);
+  margin-left: 4px;
+}
+
+.qr-page {
+  max-width: 680px;
+  margin: 0 auto;
+}
+
+.qr-head {
+  margin-bottom: 16px;
+}
+
+.qr-code {
+  font-size: 28px;
+  margin: 2px 0 6px;
+  word-break: break-all;
+}
+
+.qr-total {
+  margin-top: 10px;
+}
+
 /* ---------- buttons ---------- */
 
 .btn {
@@ -924,6 +1002,22 @@ table.table {
 
   .page-header {
     margin-bottom: 12px;
+  }
+
+  .box-layout {
+    grid-template-columns: 1fr;
+  }
+
+  .part-row {
+    padding: 12px 14px;
+  }
+
+  .part-qty {
+    font-size: 21px;
+  }
+
+  .qr-code {
+    font-size: 26px;
   }
 
   .modal {

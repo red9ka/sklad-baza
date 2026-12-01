@@ -8,6 +8,7 @@ import { clientIp, queryBool, queryNumber, queryText, requireId, requireObject }
 import { all, get, nowIso, run, tx } from '../db/index.ts';
 import { hashPassword, randomPassword } from '../security.ts';
 import { createBackup, backupFilePath, listBackups, pruneBackups } from '../services/backups.ts';
+import { backupStatus } from '../services/backup-schedule.ts';
 import { importWorkbook, itemsTemplateWorkbook } from '../services/xlsx.ts';
 import { readSettings, updateSettings } from '../services/settings.ts';
 
@@ -253,7 +254,10 @@ export function adminRoutes(deps: AppDeps): ExpressRouter {
   });
 
   router.get('/backup', (req, res) => {
-    res.json({ backups: listBackups(deps.cfg) });
+    res.json({
+      backups: listBackups(deps.cfg),
+      status: backupStatus(deps.db, deps.cfg),
+    });
   });
 
   router.get('/backup/:fileName', (req, res) => {
@@ -310,7 +314,7 @@ export function adminRoutes(deps: AppDeps): ExpressRouter {
   });
 
   router.get('/settings', (req, res) => {
-    res.json({ settings: readSettings(deps.db, deps.cfg), backup: deps.cfg.backup });
+    res.json({ settings: readSettings(deps.db, deps.cfg) });
   });
 
   router.patch('/settings', (req, res) => {

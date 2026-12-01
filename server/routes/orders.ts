@@ -37,7 +37,7 @@ export function orderRoutes(deps: AppDeps): ExpressRouter {
     res.json({ order: getOrder(deps.db, requireId(req.params.id)) });
   });
 
-  router.post('/', requireRole('admin', 'assembler'), (req, res) => {
+  router.post('/', requireRole('admin', 'assembler', 'storekeeper'), (req, res) => {
     const user = requireUser(res);
     const body = requireObject(req.body);
     const order = createOrder(deps.db, { userId: user.id, ip: clientIp(req) }, {
@@ -57,7 +57,7 @@ export function orderRoutes(deps: AppDeps): ExpressRouter {
     res.status(201).json({ order });
   });
 
-  router.post('/:id/complete', requireRole('admin', 'assembler'), (req, res) => {
+  router.post('/:id/complete', requireRole('admin', 'assembler', 'storekeeper'), (req, res) => {
     const user = requireUser(res);
     const orderId = requireId(req.params.id);
     const body = requireObject(req.body);
@@ -80,7 +80,7 @@ export function orderRoutes(deps: AppDeps): ExpressRouter {
     res.json({ order });
   });
 
-  router.post('/:id/cancel', requireRole('admin', 'assembler'), (req, res) => {
+  router.post('/:id/cancel', requireRole('admin', 'assembler', 'storekeeper'), (req, res) => {
     const user = requireUser(res);
     const orderId = requireId(req.params.id);
     const order = cancelOrder(deps.db, { userId: user.id, ip: clientIp(req) }, orderId);

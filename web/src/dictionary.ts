@@ -1,4 +1,21 @@
-import type { MovementKind, Role } from './types';
+import type { BackupMode, MovementKind, Role } from './types';
+
+export const BACKUP_MODE_LABELS: Record<BackupMode, string> = {
+  daily: 'Каждый день',
+  weekdays: 'В выбранные дни недели',
+  weekly: 'Раз в неделю',
+  monthly: 'Раз в месяц',
+};
+
+export const WEEKDAYS: { value: number; label: string }[] = [
+  { value: 1, label: 'Пн' },
+  { value: 2, label: 'Вт' },
+  { value: 3, label: 'Ср' },
+  { value: 4, label: 'Чт' },
+  { value: 5, label: 'Пт' },
+  { value: 6, label: 'Сб' },
+  { value: 7, label: 'Вс' },
+];
 
 export const MOVEMENT_LABELS: Record<MovementKind, string> = {
   receipt: 'Приход',

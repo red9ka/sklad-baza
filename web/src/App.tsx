@@ -6,6 +6,7 @@ import { Spinner } from './components/UI';
 import { Admin } from './pages/Admin';
 import { BoxCard } from './pages/BoxCard';
 import { BoxNew } from './pages/BoxNew';
+import { BoxPublic } from './pages/BoxPublic';
 import { Boxes } from './pages/Boxes';
 import { ChangePassword } from './pages/ChangePassword';
 import { Dashboard } from './pages/Dashboard';
@@ -65,7 +66,7 @@ export function App() {
           <Route path="boxes" element={<Boxes />} />
           <Route path="boxes/new" element={<BoxNew />} />
           <Route path="boxes/:id" element={<BoxCard />} />
-          <Route path="b/:token" element={<BoxCard />} />
+          <Route path="b/:token" element={<BoxPublic />} />
           <Route path="orders" element={<Orders />} />
           <Route path="orders/:id" element={<OrderDetail />} />
           <Route path="journal" element={<Journal />} />

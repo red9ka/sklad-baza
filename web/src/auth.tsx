@@ -75,7 +75,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       timezone: meta?.app.timezone ?? DEFAULT_TIMEZONE,
       isAdmin: user?.role === 'admin',
       canManageBoxes: user?.role === 'admin' || user?.role === 'storekeeper',
-      canAssemble: user?.role === 'admin' || user?.role === 'assembler',
+      canAssemble:
+        user?.role === 'admin' || user?.role === 'assembler' || user?.role === 'storekeeper',
     }),
     [user, meta, loading, refresh, logout],
   );

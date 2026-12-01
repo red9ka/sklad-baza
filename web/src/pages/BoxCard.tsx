@@ -3,6 +3,7 @@ import { Link, useParams } from 'react-router-dom';
 import { get, post } from '../api';
 import { useAuth } from '../auth';
 import { BoxStatusBadge } from '../components/Badges';
+import { BoxContents } from '../components/BoxContents';
 import { LinesEditor, linesPayload, type LineDraft } from '../components/LinesEditor';
 import { Badge, Button, Empty, ErrorBox, Field, Modal, Notice, PageHeader, Spinner } from '../components/UI';
 import { MOVEMENT_LABELS, MOVEMENT_TONES } from '../dictionary';
@@ -108,15 +109,9 @@ function BoxHistory({
 }
 
 export function BoxCard() {
-  const params = useParams<{ id?: string; token?: string }>();
+  const { id } = useParams<{ id: string }>();
   const { canManageBoxes, isAdmin, timezone } = useAuth();
-  const state = useFetch(
-    () =>
-      params.token
-        ? get<{ box: Box }>(`/api/boxes/token/${params.token}`)
-        : get<{ box: Box }>(`/api/boxes/${params.id}`),
-    [params.id, params.token],
-  );
+  const state = useFetch(() => get<{ box: Box }>(`/api/boxes/${id}`), [id]);
 
   const [action, setAction] = useState<ActionKind | null>(null);
   const [lines, setLines] = useState<LineDraft[]>([]);
@@ -237,12 +232,6 @@ export function BoxCard() {
         }
       />
 
-      {params.token ? (
-        <Notice tone="info">
-          Коробка открыта по QR-коду. Ссылка: <span className="mono small">{`${window.location.origin}/b/${box.token}`}</span>
-        </Notice>
-      ) : null}
-
       {!isActive ? (
         <Notice tone="warn">
           Коробка {box.status === 'closed' ? 'закрыта' : 'списана'} — операции с содержимым недоступны.
@@ -251,46 +240,16 @@ export function BoxCard() {
 
       {pageError ? <ErrorBox error={pageError} /> : null}
 
-      <div
-        className="section"
-        style={{ display: 'grid', gap: 14, gridTemplateColumns: 'minmax(0, 2fr) minmax(240px, 1fr)' }}
-      >
+      <div className="section box-layout">
         <div>
           <h2>Содержимое</h2>
-          {box.lines.length === 0 ? (
-            <Empty>Коробка пуста.</Empty>
-          ) : (
-            <div className="table-wrap">
-              <table className="table">
-                <thead>
-                  <tr>
-                    <th>Артикул</th>
-                    <th>Наименование</th>
-                    <th className="num">Количество</th>
-                    <th className="num">Ед.</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {box.lines.map((line) => (
-                    <tr key={line.itemId}>
-                      <td className="mono">
-                        <Link to={`/items/${line.itemId}`}>{line.code}</Link>
-                      </td>
-                      <td>{line.name}</td>
-                      <td className="num">{formatQty(line.qtyMilli, line.unit)}</td>
-                      <td>{line.unit}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
+          <BoxContents lines={box.lines} />
           <p className="muted small" style={{ marginTop: 8 }}>
             Позиций: {box.lineCount} · всего единиц: {formatQty(box.totalQtyMilli, 'шт')}
           </p>
         </div>
 
-        <div className="card" style={{ textAlign: 'center' }}>
+        <div className="card box-qr-card" style={{ textAlign: 'center' }}>
           <h3>QR-стикер</h3>
           <img
             src={`/api/qr/${box.token}`}

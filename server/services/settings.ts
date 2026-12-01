@@ -2,6 +2,12 @@ import type { AppConfig, LabelConfig } from '../config.ts';
 import type { Db } from '../db/index.ts';
 import { getSetting, setSetting } from '../db/index.ts';
 import { badRequest } from '../errors.ts';
+import {
+  BACKUP_SETTING_KEY,
+  backupStatus,
+  validateBackupSchedule,
+  type BackupStatus,
+} from './backup-schedule.ts';
 
 export interface AppSettings {
   companyName: string;
@@ -9,6 +15,7 @@ export interface AppSettings {
   timezone: string;
   sessionTtlHours: number;
   label: LabelConfig;
+  backup: BackupStatus;
 }
 
 function parseLabel(raw: string | undefined, fallback: LabelConfig): LabelConfig {
@@ -41,6 +48,7 @@ export function readSettings(db: Db, cfg: AppConfig): AppSettings {
     timezone: getSetting(db, 'timezone') || 'Asia/Krasnoyarsk',
     sessionTtlHours: Number.isFinite(ttl) && ttl >= 1 ? ttl : cfg.sessionTtlHours,
     label: parseLabel(getSetting(db, 'label_config'), cfg.label),
+    backup: backupStatus(db, cfg),
   };
 }
 
@@ -105,6 +113,10 @@ export function updateSettings(db: Db, cfg: AppConfig, patch: Record<string, unk
       showUrl: raw.showUrl === undefined ? current.showUrl : Boolean(raw.showUrl),
     };
     setSetting(db, 'label_config', JSON.stringify(label));
+  }
+  if (patch.backup !== undefined) {
+    const schedule = validateBackupSchedule(patch.backup, cfg);
+    setSetting(db, BACKUP_SETTING_KEY, JSON.stringify(schedule));
   }
   return readSettings(db, cfg);
 }

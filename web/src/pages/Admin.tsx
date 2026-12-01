@@ -2,10 +2,19 @@ import { useState } from 'react';
 import { ApiError, api, get, patch, post } from '../api';
 import { useAuth } from '../auth';
 import { Badge, Button, Empty, ErrorBox, Field, Modal, Notice, PageHeader, Spinner, Tabs } from '../components/UI';
-import { ROLE_LABELS } from '../dictionary';
+import { BACKUP_MODE_LABELS, ROLE_LABELS, WEEKDAYS } from '../dictionary';
 import { formatBytes, formatDateTime } from '../format';
 import { useFetch } from '../hooks';
-import type { AdminUser, AppSettings, AuditEntry, BackupInfo, LabelConfig, Role } from '../types';
+import type {
+  AdminUser,
+  AppSettings,
+  AuditEntry,
+  BackupInfo,
+  BackupSchedule,
+  BackupStatus,
+  LabelConfig,
+  Role,
+} from '../types';
 
 type AdminTab = 'users' | 'import' | 'backup' | 'audit' | 'settings';
 
@@ -409,9 +418,30 @@ function ImportTab() {
   );
 }
 
+function describeSchedule(schedule: BackupSchedule): string {
+  const weekdayLabel = (value: number): string =>
+    WEEKDAYS.find((day) => day.value === value)?.label ?? String(value);
+  const time = `${String(schedule.hour).padStart(2, '0')}:00`;
+  switch (schedule.mode) {
+    case 'daily':
+      return `Каждый день в ${time}`;
+    case 'weekdays':
+      return `По дням: ${schedule.weekdays.map(weekdayLabel).join(', ')} в ${time}`;
+    case 'weekly':
+      return `Раз в неделю, ${weekdayLabel(schedule.weekday)}, в ${time}`;
+    case 'monthly':
+      return `Раз в месяц, ${schedule.dayOfMonth} числа, в ${time}`;
+    default:
+      return `${BACKUP_MODE_LABELS[schedule.mode]}, в ${time}`;
+  }
+}
+
 function BackupTab() {
   const { timezone } = useAuth();
-  const state = useFetch(() => get<{ backups: BackupInfo[] }>('/api/admin/backup'), []);
+  const state = useFetch(
+    () => get<{ backups: BackupInfo[]; status: BackupStatus }>('/api/admin/backup'),
+    [],
+  );
   const [error, setError] = useState<unknown>(null);
   const [busy, setBusy] = useState(false);
 
@@ -429,6 +459,7 @@ function BackupTab() {
   };
 
   const backups = state.data?.backups ?? [];
+  const status = state.data?.status;
 
   return (
     <div>
@@ -436,8 +467,27 @@ function BackupTab() {
         <Button variant="primary" onClick={create} disabled={busy}>
           {busy ? 'Копируем…' : 'Создать копию сейчас'}
         </Button>
-        <span className="muted small">Копия делается ежедневно ночью и хранится 30 дней.</span>
+        <span className="muted small">Расписание настраивается в разделе «Настройки».</span>
       </div>
+
+      {status ? (
+        <div className="card card-tight" style={{ marginBottom: 12 }}>
+          <div className="row" style={{ gap: 8 }}>
+            <Badge tone={status.schedule.enabled ? 'ok' : 'neutral'}>
+              {status.schedule.enabled ? 'Автокопии включены' : 'Автокопии выключены'}
+            </Badge>
+            <span className="small">
+              {status.schedule.enabled ? describeSchedule(status.schedule) : 'Копии только вручную'}
+            </span>
+          </div>
+          <p className="muted small" style={{ marginTop: 6 }}>
+            Хранить: {status.keepDays} дней
+            {status.lastRun ? ` · последняя: ${status.lastRun}` : ''}
+            {status.nextRunAt ? ` · следующая: ${formatDateTime(status.nextRunAt, timezone)}` : ''}
+          </p>
+        </div>
+      ) : null}
+
       {error ? <ErrorBox error={error} /> : null}
       {state.loading ? <Spinner /> : null}
       {state.error ? <ErrorBox error={state.error} onRetry={state.reload} /> : null}
@@ -521,9 +571,7 @@ function AuditTab() {
 
 function SettingsTab() {
   const state = useFetch(
-    () => get<{ settings: AppSettings; backup: { enabled: boolean; keepDays: number; hour: number } }>(
-      '/api/admin/settings',
-    ),
+    () => get<{ settings: AppSettings }>('/api/admin/settings'),
     [],
   );
 
@@ -535,12 +583,13 @@ function SettingsTab() {
 }
 
 function SettingsForm({ initial, onSaved }: { initial: AppSettings; onSaved: () => void }) {
-  const { refresh } = useAuth();
+  const { refresh, timezone } = useAuth();
   const [companyName, setCompanyName] = useState(initial.companyName);
   const [baseUrl, setBaseUrl] = useState(initial.baseUrl);
-  const [timezone, setTimezone] = useState(initial.timezone);
+  const [timezoneValue, setTimezoneValue] = useState(initial.timezone);
   const [sessionTtlHours, setSessionTtlHours] = useState(String(initial.sessionTtlHours));
   const [label, setLabel] = useState<LabelConfig>(initial.label);
+  const [backup, setBackup] = useState<BackupSchedule>(initial.backup.schedule);
   const [error, setError] = useState<unknown>(null);
   const [saved, setSaved] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -557,7 +606,7 @@ function SettingsForm({ initial, onSaved }: { initial: AppSettings; onSaved: () 
       await patch('/api/admin/settings', {
         companyName,
         baseUrl,
-        timezone,
+        timezone: timezoneValue,
         sessionTtlHours,
         label: {
           ...label,
@@ -568,6 +617,12 @@ function SettingsForm({ initial, onSaved }: { initial: AppSettings; onSaved: () 
           marginTopMm: Number(label.marginTopMm),
           marginLeftMm: Number(label.marginLeftMm),
           gapMm: Number(label.gapMm),
+        },
+        backup: {
+          ...backup,
+          hour: Number(backup.hour),
+          weekday: Number(backup.weekday),
+          dayOfMonth: Number(backup.dayOfMonth),
         },
       });
       setSaved(true);
@@ -610,7 +665,7 @@ function SettingsForm({ initial, onSaved }: { initial: AppSettings; onSaved: () 
             <input value={baseUrl} onChange={(event) => setBaseUrl(event.target.value)} />
           </Field>
           <Field label="Часовой пояс" hint="IANA, например Asia/Krasnoyarsk">
-            <input value={timezone} onChange={(event) => setTimezone(event.target.value)} />
+            <input value={timezoneValue} onChange={(event) => setTimezoneValue(event.target.value)} />
           </Field>
           <Field label="Сессия, часов" hint="Через сколько нужно снова войти">
             <input
@@ -671,6 +726,93 @@ function SettingsForm({ initial, onSaved }: { initial: AppSettings; onSaved: () 
             Адрес ссылкой
           </label>
         </div>
+
+        <h2 style={{ marginTop: 8 }}>Резервные копии</h2>
+        <label className="row" style={{ gap: 8 }}>
+          <input
+            type="checkbox"
+            checked={backup.enabled}
+            style={{ width: 'auto', minHeight: 'auto' }}
+            onChange={(event) => setBackup({ ...backup, enabled: event.target.checked })}
+          />
+          Делать копии автоматически
+        </label>
+        <div className="form-grid">
+          <Field label="Частота">
+            <select
+              value={backup.mode}
+              onChange={(event) =>
+                setBackup({ ...backup, mode: event.target.value as BackupSchedule['mode'] })
+              }
+            >
+              <option value="daily">Каждый день</option>
+              <option value="weekdays">В выбранные дни недели</option>
+              <option value="weekly">Раз в неделю</option>
+              <option value="monthly">Раз в месяц</option>
+            </select>
+          </Field>
+          <Field label="Час (0–23)">
+            <input
+              type="number"
+              min={0}
+              max={23}
+              value={backup.hour}
+              onChange={(event) => setBackup({ ...backup, hour: Number(event.target.value) })}
+            />
+          </Field>
+          {backup.mode === 'weekly' ? (
+            <Field label="День недели">
+              <select
+                value={backup.weekday}
+                onChange={(event) => setBackup({ ...backup, weekday: Number(event.target.value) })}
+              >
+                {WEEKDAYS.map((day) => (
+                  <option key={day.value} value={day.value}>
+                    {day.label}
+                  </option>
+                ))}
+              </select>
+            </Field>
+          ) : null}
+          {backup.mode === 'monthly' ? (
+            <Field label="День месяца" hint="1–28">
+              <input
+                type="number"
+                min={1}
+                max={28}
+                value={backup.dayOfMonth}
+                onChange={(event) => setBackup({ ...backup, dayOfMonth: Number(event.target.value) })}
+              />
+            </Field>
+          ) : null}
+        </div>
+        {backup.mode === 'weekdays' ? (
+          <div className="row">
+            {WEEKDAYS.map((day) => (
+              <label key={day.value} className="row small" style={{ gap: 6 }}>
+                <input
+                  type="checkbox"
+                  checked={backup.weekdays.includes(day.value)}
+                  style={{ width: 'auto', minHeight: 'auto' }}
+                  onChange={(event) => {
+                    const next = event.target.checked
+                      ? [...backup.weekdays, day.value]
+                      : backup.weekdays.filter((value) => value !== day.value);
+                    setBackup({ ...backup, weekdays: next.sort((a, b) => a - b) });
+                  }}
+                />
+                {day.label}
+              </label>
+            ))}
+          </div>
+        ) : null}
+        <p className="muted small">
+          {backup.enabled ? describeSchedule(backup) : 'Автоматические копии выключены'}. Хранить:{' '}
+          {initial.backup.keepDays} дней.
+          {initial.backup.nextRunAt
+            ? ` Следующая по текущим настройкам: ${formatDateTime(initial.backup.nextRunAt, timezone)}.`
+            : ''}
+        </p>
 
         {error ? <ErrorBox error={error} /> : null}
         {saved ? <Notice tone="ok">Настройки сохранены.</Notice> : null}

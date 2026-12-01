@@ -2,6 +2,13 @@ import { copyFileSync, existsSync, mkdirSync, readdirSync, statSync, unlinkSync 
 import path from 'node:path';
 import type { AppConfig } from '../config.ts';
 import type { Db } from '../db/index.ts';
+import {
+  getLastBackupDate,
+  isBackupDue,
+  localDateKey,
+  readBackupSchedule,
+  setLastBackupDate,
+} from './backup-schedule.ts';
 
 export interface BackupInfo {
   fileName: string;
@@ -63,36 +70,32 @@ export function pruneBackups(cfg: AppConfig): number {
   return removed;
 }
 
-/** Ежедневная копия по локальному времени сервера. */
+/**
+ * Планировщик копий. Раз в 10 минут проверяет расписание из настроек,
+ * поэтому изменения в админке применяются без перезапуска сервиса.
+ */
 export function startBackupTimer(
   db: Db,
   cfg: AppConfig,
   log: (message: string) => void,
 ): () => void {
-  let timer: NodeJS.Timeout | undefined;
-  const run = (): void => {
+  const check = (): void => {
     try {
+      const schedule = readBackupSchedule(db, cfg);
+      const now = new Date();
+      if (!isBackupDue(schedule, now, getLastBackupDate(db))) return;
       const info = createBackup(db, cfg);
       pruneBackups(cfg);
+      setLastBackupDate(db, localDateKey(now));
       log(`backup created: ${info.fileName} (${info.sizeBytes} bytes)`);
     } catch (error) {
       console.error('backup failed:', (error as Error).message);
     }
   };
-  const schedule = (): void => {
-    const now = new Date();
-    const next = new Date(now);
-    next.setHours(cfg.backup.hour, 0, 0, 0);
-    if (next.getTime() <= now.getTime()) next.setDate(next.getDate() + 1);
-    const delay = Math.min(next.getTime() - now.getTime(), 24 * 60 * 60 * 1000);
-    timer = setTimeout(() => {
-      run();
-      schedule();
-    }, delay);
-    timer.unref();
-  };
-  if (cfg.backup.enabled) schedule();
-  return () => {
-    if (timer) clearTimeout(timer);
-  };
+
+  // Проверка при старте закрывает пропущенную копию, если сервер был выключен.
+  check();
+  const timer = setInterval(check, 10 * 60 * 1000);
+  timer.unref();
+  return () => clearInterval(timer);
 }
