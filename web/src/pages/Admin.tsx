@@ -16,7 +16,7 @@ import type {
   Role,
 } from '../types';
 
-type AdminTab = 'users' | 'import' | 'backup' | 'audit' | 'settings';
+type AdminTab = 'import' | 'audit' | 'users' | 'backup' | 'settings';
 
 export function Admin() {
   const [tab, setTab] = useState<AdminTab>('users');
