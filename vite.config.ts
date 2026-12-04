@@ -24,7 +24,8 @@ function gitRevision(): string {
 }
 
 const version = packageJson.version;
-const revision = gitRevision();
+// install.sh передаёт ревизию из git-клона: каталог сборки (.app) копируется без .git.
+const revision = (process.env.SKLAD_BAZA_BUILD_REVISION ?? '').trim() || gitRevision();
 const builtAt = new Date().toISOString();
 
 /** Пишет web/dist/build.json: сервер читает его при старте и показывает в админке. */

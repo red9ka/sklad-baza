@@ -87,7 +87,17 @@ if ! run_as_service pnpm --version >/dev/null 2>&1; then
 fi
 
 echo "Устанавливаю зависимости и собираю фронтенд"
-run_as_service bash -c "cd '${APP_DIR}' && pnpm install --frozen-lockfile && pnpm build"
+# Ревизия для строки версии в админке: берём из git-клона, потому что APP_DIR копируется без .git.
+# safe.directory — чтобы git не отказал, когда установку запускают через sudo под другим владельцем.
+BUILD_REVISION="$(git -c safe.directory="${SRC_DIR}" -C "${SRC_DIR}" rev-parse --short HEAD 2>/dev/null || true)"
+if [ -n "${BUILD_REVISION}" ]; then
+  echo "Ревизия сборки: ${BUILD_REVISION}"
+  run_as_service env SKLAD_BAZA_BUILD_REVISION="${BUILD_REVISION}" \
+    bash -c "cd '${APP_DIR}' && pnpm install --frozen-lockfile && pnpm build"
+else
+  echo "Ревизия сборки неизвестна (нет git в ${SRC_DIR})"
+  run_as_service bash -c "cd '${APP_DIR}' && pnpm install --frozen-lockfile && pnpm build"
+fi
 
 echo "Устанавливаю systemd-сервис"
 install -m 0644 "${APP_DIR}/deploy/sklad-baza.service" /etc/systemd/system/sklad-baza.service
