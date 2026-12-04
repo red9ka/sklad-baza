@@ -215,6 +215,11 @@ export async function itemsTemplateWorkbook(): Promise<Buffer> {
   help.addRow(['Артикул — уникальный код, по нему сопоставляются строки остатков.']);
   help.addRow(['Ед. изм.: шт, компл, упак, кг, г, т, м, см, мм, л, мл.']);
   help.addRow(['Код коробки можно оставить пустым — коробка создастся автоматически.']);
+  help.addRow(['Место из листа «Остатки» попадёт в созданную коробку.']);
+  help.addRow([
+    'Пустой код коробки: строки с одинаковым местом попадают в одну коробку, с разным — в разные.',
+  ]);
+  help.addRow(['У уже существующей коробки место из файла не меняется — только добавляется содержимое.']);
   help.addRow(['Импорт атомарный: при ошибке в любой строке не сохраняется ничего.']);
   help.getRow(1).font = { bold: true };
 
@@ -509,38 +514,40 @@ export async function importWorkbook(
       }
     }
 
-    const byBox = new Map<string, BoxLineInput[]>();
+    const byBox = new Map<
+      string,
+      { boxCode: string | null; location: string | null; lines: BoxLineInput[] }
+    >();
     for (const row of stock) {
       const itemId = itemIds.get(row.itemCode.toLowerCase());
       if (!itemId) throw badRequest(`Артикул ${row.itemCode} не найден`);
-      const boxKey = row.boxCode ?? '';
-      const list = byBox.get(boxKey) ?? [];
-      list.push({ itemId, qtyMilli: row.qtyMilli });
-      byBox.set(boxKey, list);
+      // Без кода коробку определяет место: строки с одинаковым местом попадают в одну коробку.
+      const key = row.boxCode ? `box:${row.boxCode}` : `new:${row.location ?? ''}`;
+      const group = byBox.get(key) ?? { boxCode: row.boxCode, location: row.location, lines: [] };
+      group.lines.push({ itemId, qtyMilli: row.qtyMilli });
+      byBox.set(key, group);
       summary.linesReceived += 1;
       summary.totalQtyMilli += row.qtyMilli;
     }
 
-    for (const [boxCode, lines] of byBox) {
-      if (!boxCode) {
-        const box = createBox(db, ctx, { location: null, lines });
+    for (const group of byBox.values()) {
+      if (!group.boxCode) {
+        createBox(db, ctx, { location: group.location, lines: group.lines });
         summary.boxesCreated += 1;
-        void box;
         continue;
       }
       const existing = get<{ id: number; status: string }>(
         db,
         'SELECT id, status FROM boxes WHERE code = ?',
-        boxCode,
+        group.boxCode,
       );
       if (existing) {
         if (existing.status !== 'active') {
-          throw badRequest(`Коробка ${boxCode} закрыта — импорт в неё невозможен`);
+          throw badRequest(`Коробка ${group.boxCode} закрыта — импорт в неё невозможен`);
         }
-        boxReceipt(db, ctx, Number(existing.id), lines);
+        boxReceipt(db, ctx, Number(existing.id), group.lines);
       } else {
-        const location = stock.find((row) => row.boxCode === boxCode)?.location ?? null;
-        createBox(db, ctx, { code: boxCode, location, lines });
+        createBox(db, ctx, { code: group.boxCode, location: group.location, lines: group.lines });
         summary.boxesCreated += 1;
       }
     }

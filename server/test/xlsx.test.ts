@@ -124,6 +124,69 @@ describe('импорт и экспорт Excel', () => {
     assert.equal((items.data.items as unknown[]).length, 0);
   });
 
+  it('создаёт коробки без кода с местом из строки и группирует по месту', async () => {
+    const buffer = await buildWorkbook(
+      [
+        ['IMP-LOC-A', 'Деталь А', 'шт', '', 0, 0],
+        ['IMP-LOC-B', 'Деталь Б', 'шт', '', 0, 0],
+      ],
+      [
+        ['', 'Стеллаж 70', 'IMP-LOC-A', 5],
+        ['', 'Стеллаж 70', 'IMP-LOC-B', 3],
+        ['', 'Стеллаж 71', 'IMP-LOC-A', 2],
+        ['', 'Стеллаж 71', 'IMP-LOC-B', 1],
+      ],
+    );
+    const result = await importFile(buffer, '?createMissingBoxes=1');
+    assert.equal(result.status, 200, JSON.stringify(result.data));
+    const summary = result.data.summary as Record<string, number>;
+    assert.equal(summary.boxesCreated, 2);
+    assert.equal(summary.linesReceived, 4);
+
+    const first = await admin.get(`/api/boxes?search=${encodeURIComponent('Стеллаж 70')}`);
+    const firstRows = first.data.rows as {
+      location: string | null;
+      lineCount: number;
+      totalQtyMilli: number;
+    }[];
+    assert.equal(firstRows.length, 1);
+    assert.equal(firstRows[0]?.location, 'Стеллаж 70');
+    assert.equal(firstRows[0]?.lineCount, 2);
+    assert.equal(firstRows[0]?.totalQtyMilli, 8000);
+
+    const second = await admin.get(`/api/boxes?search=${encodeURIComponent('Стеллаж 71')}`);
+    const secondRows = second.data.rows as { location: string | null; lineCount: number }[];
+    assert.equal(secondRows.length, 1);
+    assert.equal(secondRows[0]?.location, 'Стеллаж 71');
+    assert.equal(secondRows[0]?.lineCount, 2);
+  });
+
+  it('не меняет место существующей коробки при повторном импорте', async () => {
+    const created = await importFile(
+      await buildWorkbook(
+        [['IMP-KEEP-1', 'Деталь К', 'шт', '', 0, 0]],
+        [['IMP-KEEP-BOX', 'Место А', 'IMP-KEEP-1', 4]],
+      ),
+      '?createMissingBoxes=1',
+    );
+    assert.equal(created.status, 200, JSON.stringify(created.data));
+
+    const again = await importFile(
+      await buildWorkbook(
+        [['IMP-KEEP-2', 'Деталь Л', 'шт', '', 0, 0]],
+        [['IMP-KEEP-BOX', 'Место Б', 'IMP-KEEP-2', 2]],
+      ),
+      '?createMissingBoxes=1',
+    );
+    assert.equal(again.status, 200, JSON.stringify(again.data));
+
+    const boxes = await admin.get('/api/boxes?search=IMP-KEEP-BOX');
+    const rows = boxes.data.rows as { location: string | null; lineCount: number }[];
+    assert.equal(rows.length, 1);
+    assert.equal(rows[0]?.location, 'Место А');
+    assert.equal(rows[0]?.lineCount, 2);
+  });
+
   it('сообщает об ошибках в строках: единица измерения и дубликат', async () => {
     const badUnit = await importFile(await buildWorkbook([['IMP-BAD-1', 'Деталь', 'ведро', '', 0, 0]]));
     assert.equal(badUnit.status, 422);
