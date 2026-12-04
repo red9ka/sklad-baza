@@ -19,7 +19,7 @@ import type {
 type AdminTab = 'import' | 'audit' | 'users' | 'backup' | 'settings';
 
 export function Admin() {
-  const [tab, setTab] = useState<AdminTab>('users');
+  const [tab, setTab] = useState<AdminTab>('import');
 
   return (
     <div>
@@ -35,7 +35,6 @@ export function Admin() {
         active={tab}
         onChange={setTab}
       />
-
       {tab === 'import' ? <ImportTab /> : null}
       {tab === 'audit' ? <AuditTab /> : null}
       {tab === 'users' ? <UsersTab /> : null}
