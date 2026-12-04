@@ -26,19 +26,20 @@ export function Admin() {
       <PageHeader title="Администрирование" subtitle="Пользователи, импорт, резервные копии и настройки" />
       <Tabs
         tabs={[
-          { id: 'users', label: 'Пользователи' },
           { id: 'import', label: 'Импорт Excel' },
-          { id: 'backup', label: 'Бэкапы' },
           { id: 'audit', label: 'Аудит' },
+          { id: 'users', label: 'Пользователи' },
+          { id: 'backup', label: 'Бэкапы' },
           { id: 'settings', label: 'Настройки' },
         ]}
         active={tab}
         onChange={setTab}
       />
-      {tab === 'users' ? <UsersTab /> : null}
+
       {tab === 'import' ? <ImportTab /> : null}
-      {tab === 'backup' ? <BackupTab /> : null}
       {tab === 'audit' ? <AuditTab /> : null}
+      {tab === 'users' ? <UsersTab /> : null}
+      {tab === 'backup' ? <BackupTab /> : null}
       {tab === 'settings' ? <SettingsTab /> : null}
     </div>
   );
