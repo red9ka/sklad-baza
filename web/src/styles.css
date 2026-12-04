@@ -656,11 +656,23 @@ table.table {
 }
 
 .alert-details {
-  margin: 8px 0 0;
+  margin-top: 8px;
+  font-size: 12px;
+  white-space: normal;
+}
+
+.alert-details summary {
+  cursor: pointer;
+  opacity: 0.85;
+  user-select: none;
+  width: fit-content;
+}
+
+.alert-details pre {
+  margin: 6px 0 0;
   padding: 8px;
   background: rgba(255, 255, 255, 0.6);
   border-radius: 6px;
-  font-size: 12px;
   max-height: 220px;
   overflow: auto;
   white-space: pre-wrap;

@@ -59,7 +59,12 @@ export function ErrorBox({ error, onRetry }: { error: unknown; onRetry?: () => v
   return (
     <div className="alert alert-error" role="alert">
       <div>{errorMessage(error)}</div>
-      {details ? <pre className="alert-details">{JSON.stringify(details, null, 2)}</pre> : null}
+      {details ? (
+        <details className="alert-details">
+          <summary>Технические детали</summary>
+          <pre>{JSON.stringify(details, null, 2)}</pre>
+        </details>
+      ) : null}
       {onRetry ? (
         <button type="button" className="link" onClick={onRetry}>
           Повторить
