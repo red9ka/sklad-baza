@@ -29,6 +29,12 @@ export interface Meta {
     timezone: string;
     label: LabelConfig;
     baseUrl: string;
+    build?: {
+      version: string;
+      revision: string | null;
+      builtAt: string | null;
+    };
+    serverStartedAt?: string;
   };
   user: User;
 }

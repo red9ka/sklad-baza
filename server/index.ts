@@ -2,6 +2,7 @@ import { networkInterfaces } from 'node:os';
 import { createApp } from './app.ts';
 import { purgeExpiredSessions } from './auth.ts';
 import { ensureInitialAdmin } from './bootstrap.ts';
+import { initBuildInfo } from './build-info.ts';
 import { loadConfig } from './config.ts';
 import { openDatabase } from './db/index.ts';
 import { startBackupTimer } from './services/backups.ts';
@@ -9,6 +10,7 @@ import { startBackupTimer } from './services/backups.ts';
 const cfg = loadConfig();
 const db = openDatabase(cfg);
 ensureInitialAdmin(db, cfg);
+initBuildInfo(cfg.webDist);
 
 const app = createApp({ db, cfg });
 

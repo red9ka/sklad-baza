@@ -1,7 +1,13 @@
+import { readFileSync } from 'node:fs';
 import type { Request } from 'express';
 import { badRequest } from './errors.ts';
 
-export const APP_VERSION = '0.1.1';
+const packageJson = JSON.parse(
+  readFileSync(new URL('../package.json', import.meta.url), 'utf8'),
+) as { version?: string };
+
+/** Единственный источник версии — package.json. */
+export const APP_VERSION = packageJson.version ?? '0.0.0';
 
 export function clientIp(req: Request): string | null {
   return req.ip ?? req.socket.remoteAddress ?? null;

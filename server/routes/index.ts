@@ -1,6 +1,7 @@
 import express from 'express';
 import type { Router as ExpressRouter } from 'express';
 import { requireAuth, requirePasswordChanged, requireUser } from '../auth.ts';
+import { getBuildInfo, getServerStartedAt } from '../build-info.ts';
 import type { AppDeps } from '../deps.ts';
 import { badRequest } from '../errors.ts';
 import { APP_VERSION, queryText } from '../http.ts';
@@ -30,6 +31,8 @@ export function apiRoutes(deps: AppDeps): ExpressRouter {
         timezone: settings.timezone,
         label: settings.label,
         baseUrl: baseUrlFor(deps.db, deps.cfg, req.get('host') ?? ''),
+        build: getBuildInfo(),
+        serverStartedAt: getServerStartedAt(),
       },
       user: requireUser(res),
     });

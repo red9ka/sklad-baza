@@ -1,7 +1,7 @@
 {
   "name": "sklad.baza",
   "private": true,
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "Складской учёт: коробки, QR-стикеры, журнал движений, сборка изделий",
   "type": "module",
   "engines": {
