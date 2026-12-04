@@ -2,11 +2,13 @@ import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { get, post } from '../api';
 import { useAuth } from '../auth';
+import { ItemChooser } from '../components/ItemChooser';
 import { LinesEditor, linesPayload, type LineDraft } from '../components/LinesEditor';
+import { LocationChooser } from '../components/LocationChooser';
 import { Empty, ErrorBox, Field, Notice, PageHeader, Spinner } from '../components/UI';
 import { formatQty } from '../format';
 import { useFetch } from '../hooks';
-import type { Box } from '../types';
+import type { Box, Item } from '../types';
 
 type ActionKind = 'receipt' | 'issue' | 'inventory' | 'move';
 
@@ -109,6 +111,19 @@ function BoxActionForm({ box, kind }: { box: Box; kind: ActionKind }) {
   };
 
   const submitDisabled = busy || (kind !== 'move' && lines.length === 0);
+  const boxQty = new Map(box.lines.map((line) => [line.itemId, line.qtyMilli]));
+  const addedIds = new Set(lines.map((line) => line.itemId));
+
+  const addLine = (item: Item): void => {
+    setLines((current) =>
+      current.some((line) => line.itemId === item.id)
+        ? current
+        : [
+            ...current,
+            { itemId: item.id, code: item.code, name: item.name, unit: item.unit, qty: '1' },
+          ],
+    );
+  };
 
   return (
     <div>
@@ -123,47 +138,70 @@ function BoxActionForm({ box, kind }: { box: Box; kind: ActionKind }) {
           </span>
         }
       />
-      <form className="card stack" onSubmit={submit}>
+      <form className="stack" onSubmit={submit}>
         {kind === 'move' ? (
-          <Field label="Новое место хранения" hint="Например: Стеллаж Б, полка 1">
-            <input
-              value={location}
-              autoFocus
-              onChange={(event) => setLocation(event.target.value)}
-            />
-          </Field>
-        ) : (
-          <>
-            {kind === 'inventory' ? (
-              <Notice tone="warn">
-                Укажите фактическое количество по всем позициям. Позиции, убранные из списка, будут
-                списаны в ноль.
-              </Notice>
-            ) : null}
+          <div className="bom-layout">
+            <LocationChooser selected={location} onPick={setLocation} />
+            <section className="card stack">
+              <Field label="Новое место хранения" hint="Выберите слева или впишите своё">
+                <input
+                  value={location}
+                  autoFocus
+                  onChange={(event) => setLocation(event.target.value)}
+                />
+              </Field>
+              <p className="muted small">Текущее место: {box.location ?? 'не указано'}</p>
+            </section>
+          </div>
+        ) : kind === 'inventory' ? (
+          <section className="card stack">
+            <Notice tone="warn">
+              Укажите фактическое количество по всем позициям. Позиции, убранные из списка, будут
+              списаны в ноль.
+            </Notice>
             <LinesEditor
               lines={lines}
               onChange={setLines}
-              qtyLabel={kind === 'inventory' ? 'Факт' : 'Количество'}
-              emptyHint={
-                kind === 'inventory'
-                  ? 'В коробке нет позиций — добавьте найденные.'
-                  : 'Добавьте позиции через поиск.'
-              }
+              qtyLabel="Факт"
+              emptyHint="В коробке нет позиций — добавьте найденные."
             />
-          </>
+          </section>
+        ) : (
+          <div className="bom-layout">
+            <ItemChooser boxQty={boxQty} addedIds={addedIds} onPick={addLine} />
+            <section className="card bom-panel">
+              <div className="bom-toolbar">
+                <strong>{kind === 'receipt' ? 'Принимаем' : 'Списываем'}</strong>
+                <span className="muted small">
+                  {lines.length === 0 ? 'пусто' : `${lines.length} поз.`}
+                </span>
+              </div>
+              <div className="chooser-body">
+                <LinesEditor
+                  lines={lines}
+                  onChange={setLines}
+                  qtyLabel="Количество"
+                  emptyHint="Выберите детали в списке слева."
+                  showPicker={false}
+                />
+              </div>
+            </section>
+          </div>
         )}
-        {error ? <ErrorBox error={error} /> : null}
-        <p className="muted small">
-          Операция попадёт в журнал. Отменить её сможет администратор через сторно.
-        </p>
-        <div className="row" style={{ justifyContent: 'flex-end' }}>
-          <Link className="btn" to={`/boxes/${box.id}`}>
-            Отмена
-          </Link>
-          <button type="submit" className="btn btn-primary" disabled={submitDisabled}>
-            {busy ? 'Выполняем…' : 'Применить'}
-          </button>
-        </div>
+        <section className="card stack">
+          {error ? <ErrorBox error={error} /> : null}
+          <p className="muted small">
+            Операция попадёт в журнал. Отменить её сможет администратор через сторно.
+          </p>
+          <div className="row" style={{ justifyContent: 'flex-end' }}>
+            <Link className="btn" to={`/boxes/${box.id}`}>
+              Отмена
+            </Link>
+            <button type="submit" className="btn btn-primary" disabled={submitDisabled}>
+              {busy ? 'Выполняем…' : 'Применить'}
+            </button>
+          </div>
+        </section>
       </form>
     </div>
   );

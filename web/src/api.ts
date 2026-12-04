@@ -81,6 +81,8 @@ export const patch = <T>(path: string, body?: unknown): Promise<T> =>
 export const put = <T>(path: string, body?: unknown): Promise<T> =>
   api<T>(path, { method: 'PUT', body });
 
+export const del = <T>(path: string): Promise<T> => api<T>(path, { method: 'DELETE' });
+
 export function errorMessage(error: unknown): string {
   if (error instanceof ApiError) return error.message;
   if (error instanceof Error) return error.message;

@@ -30,6 +30,7 @@ export interface TestClient {
   post: (path: string, body?: unknown, headers?: Record<string, string>) => Promise<ApiResponse>;
   patch: (path: string, body?: unknown) => Promise<ApiResponse>;
   put: (path: string, body?: unknown) => Promise<ApiResponse>;
+  del: (path: string) => Promise<ApiResponse>;
   cookie: () => string;
 }
 
@@ -109,6 +110,7 @@ export function makeClient(baseUrl: string): TestClient {
     post: (urlPath, body, headers) => request('POST', urlPath, body, headers),
     patch: (urlPath, body) => request('PATCH', urlPath, body),
     put: (urlPath, body) => request('PUT', urlPath, body),
+    del: (urlPath) => request('DELETE', urlPath),
     cookie: () => cookie,
   };
 }

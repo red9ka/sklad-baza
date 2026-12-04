@@ -16,6 +16,7 @@ import {
   getBoxById,
   getBoxByToken,
   listBoxes,
+  listLocations,
   reopenBox,
   type BoxLineInput,
   type BoxStatus,
@@ -54,6 +55,10 @@ export function boxRoutes(deps: AppDeps): ExpressRouter {
     const token = String(req.params.token ?? '').trim();
     if (!token) throw badRequest('Не указан код коробки');
     res.json({ box: getBoxByToken(deps.db, token) });
+  });
+
+  router.get('/locations', (req, res) => {
+    res.json({ locations: listLocations(deps.db) });
   });
 
   router.get('/:id', (req, res) => {

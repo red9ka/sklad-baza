@@ -10,6 +10,7 @@ import {
   archiveItem,
   categoryList,
   createItem,
+  deleteItem,
   getItemDetail,
   listItems,
   restoreItem,
@@ -32,6 +33,10 @@ export function itemRoutes(deps: AppDeps): ExpressRouter {
       includeArchived: queryBool(req.query.includeArchived),
     });
     res.json({ items: rows, categories: categoryList(deps.db) });
+  });
+
+  router.get('/categories', (req, res) => {
+    res.json({ categories: categoryList(deps.db) });
   });
 
   router.get('/:id', (req, res) => {
@@ -88,6 +93,20 @@ export function itemRoutes(deps: AppDeps): ExpressRouter {
       action: 'item_restored',
       entity: 'item',
       entityId: id,
+      ip: clientIp(req),
+    });
+    res.json({ ok: true });
+  });
+
+  router.delete('/:id', requireRole('admin'), (req, res) => {
+    const id = requireId(req.params.id);
+    const removed = deleteItem(deps.db, id);
+    audit(deps.db, {
+      userId: requireUser(res).id,
+      action: 'item_deleted',
+      entity: 'item',
+      entityId: id,
+      details: removed,
       ip: clientIp(req),
     });
     res.json({ ok: true });

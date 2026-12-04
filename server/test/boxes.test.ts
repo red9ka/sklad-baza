@@ -190,4 +190,16 @@ describe('коробки', () => {
     });
     assert.equal(badQty.status, 400);
   });
+
+  it('возвращает уникальные места хранения', async () => {
+    await createBox({ code: 'LOC-BOX-1', location: 'Стеллаж Т1' });
+    await createBox({ code: 'LOC-BOX-2', location: 'Стеллаж Т1' });
+    await createBox({ code: 'LOC-BOX-3', location: 'Стеллаж Т2' });
+
+    const response = await admin.get('/api/boxes/locations');
+    assert.equal(response.status, 200);
+    const locations = response.data.locations as string[];
+    assert.equal(locations.filter((location) => location === 'Стеллаж Т1').length, 1);
+    assert.ok(locations.includes('Стеллаж Т2'));
+  });
 });

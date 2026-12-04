@@ -297,6 +297,32 @@ export function restoreItem(db: Db, itemId: number): void {
   run(db, 'UPDATE items SET is_archived = 0, updated_at = ? WHERE id = ?', nowIso(), itemId);
 }
 
+/** Удаление допустимо только для артикула без следов в учёте: история важнее. */
+export function deleteItem(db: Db, itemId: number): { code: string; name: string } {
+  const item = getItemRow(db, itemId);
+  const code = String(item.code);
+  const name = String(item.name);
+
+  if (get(db, 'SELECT 1 AS x FROM movements WHERE item_id = ? LIMIT 1', itemId)) {
+    throw conflict('По артикулу есть движения в журнале — удалить нельзя, используйте архив');
+  }
+  if (get(db, 'SELECT 1 AS x FROM box_items WHERE item_id = ? LIMIT 1', itemId)) {
+    throw conflict('Артикул лежит в коробке — сначала уберите его из коробок');
+  }
+  if (get(db, 'SELECT 1 AS x FROM bom_lines WHERE component_item_id = ? LIMIT 1', itemId)) {
+    throw conflict('Деталь входит в спецификации — сначала измените BOM');
+  }
+  if (get(db, 'SELECT 1 AS x FROM bom_lines WHERE product_item_id = ? LIMIT 1', itemId)) {
+    throw conflict('У изделия задана спецификация — сначала очистите BOM');
+  }
+  if (get(db, 'SELECT 1 AS x FROM orders WHERE product_item_id = ? LIMIT 1', itemId)) {
+    throw conflict('По изделию есть заказы — удалить нельзя, используйте архив');
+  }
+
+  run(db, 'DELETE FROM items WHERE id = ?', itemId);
+  return { code, name };
+}
+
 export function getBom(db: Db, productItemId: number): BomLineView[] {
   return all<{
     component_item_id: number;

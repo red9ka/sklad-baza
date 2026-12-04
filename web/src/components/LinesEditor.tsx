@@ -15,12 +15,14 @@ export function LinesEditor({
   kind = 'part',
   qtyLabel = 'Кол-во',
   emptyHint = 'Добавьте позиции через поиск выше.',
+  showPicker = true,
 }: {
   lines: LineDraft[];
   onChange: (lines: LineDraft[]) => void;
   kind?: 'part' | 'product';
   qtyLabel?: string;
   emptyHint?: string;
+  showPicker?: boolean;
 }) {
   const addItem = (item: Item): void => {
     if (lines.some((line) => line.itemId === item.id)) return;
@@ -32,7 +34,7 @@ export function LinesEditor({
 
   return (
     <div className="lines-editor">
-      <ItemPicker kind={kind} onPick={addItem} />
+      {showPicker ? <ItemPicker kind={kind} onPick={addItem} /> : null}
       {lines.length === 0 ? <p className="muted small">{emptyHint}</p> : null}
       {lines.map((line, index) => (
         <div className="line-row" key={line.itemId}>

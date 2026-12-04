@@ -850,6 +850,64 @@ table.table {
   text-align: right;
 }
 
+.chooser-table {
+  table-layout: fixed;
+}
+
+.chooser-table th,
+.chooser-table td {
+  padding: 6px 10px;
+}
+
+.chooser-table th:nth-child(1),
+.chooser-table td:nth-child(1) {
+  width: 104px;
+}
+
+.chooser-table th:nth-child(3),
+.chooser-table td:nth-child(3),
+.chooser-table th:nth-child(4),
+.chooser-table td:nth-child(4) {
+  width: 104px;
+}
+
+.chooser-table th:last-child,
+.chooser-table td:last-child {
+  width: 40px;
+}
+
+.chooser-table td:nth-child(2) {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.chooser-row-added td {
+  color: var(--muted);
+  background: var(--surface-2);
+}
+
+.chooser-foot {
+  padding: 8px 12px;
+  border-top: 1px solid var(--border);
+}
+
+.chooser-body {
+  padding: 12px;
+}
+
+.chooser-pager {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+}
+
+.chooser-pager .btn {
+  min-height: 30px;
+  padding: 3px 10px;
+}
+
 @media (max-width: 900px) {
   .bom-layout {
     grid-template-columns: minmax(0, 1fr);

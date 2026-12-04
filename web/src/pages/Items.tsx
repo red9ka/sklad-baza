@@ -2,8 +2,8 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { get } from '../api';
 import { useAuth } from '../auth';
-import { Badge, Empty, ErrorBox, Field, PageHeader, Spinner } from '../components/UI';
-import { useDebounced, useFetch } from '../hooks';
+import { Badge, Empty, ErrorBox, Field, Notice, PageHeader, Spinner } from '../components/UI';
+import { useDebounced, useFetch, useFlash } from '../hooks';
 import { formatMoney, formatQty } from '../format';
 import type { Item } from '../types';
 
@@ -13,6 +13,7 @@ export function Items() {
   const [kind, setKind] = useState<'all' | 'part' | 'product'>('all');
   const [includeArchived, setIncludeArchived] = useState(false);
   const debounced = useDebounced(search, 250);
+  const notice = useFlash();
 
   const state = useFetch(() => {
     const params = new URLSearchParams();
@@ -37,6 +38,8 @@ export function Items() {
           ) : null
         }
       />
+
+      {notice ? <Notice tone="ok">{notice}</Notice> : null}
 
       <div className="search-row">
         <Field label="Поиск">

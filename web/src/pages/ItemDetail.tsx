@@ -1,6 +1,6 @@
 import { useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
-import { get, post } from '../api';
+import { Link, useNavigate, useParams } from 'react-router-dom';
+import { del, get, post } from '../api';
 import { useAuth } from '../auth';
 import { Badge, Button, Empty, ErrorBox, Notice, PageHeader, Spinner } from '../components/UI';
 import { formatMoney, formatQty } from '../format';
@@ -11,6 +11,7 @@ export function ItemDetail() {
   const { id } = useParams();
   const itemId = Number(id);
   const { isAdmin, canManageBoxes } = useAuth();
+  const navigate = useNavigate();
   const state = useFetch(() => get<{ item: ItemDetailType }>(`/api/items/${itemId}`), [itemId]);
   const notice = useFlash();
 
@@ -27,6 +28,17 @@ export function ItemDetail() {
     try {
       await post(`/api/items/${item.id}/${item.isArchived ? 'restore' : 'archive'}`);
       state.reload();
+    } catch (cause) {
+      setActionError(cause);
+    }
+  };
+
+  const remove = async (): Promise<void> => {
+    if (!window.confirm(`Удалить артикул ${item.code}? Действие необратимо.`)) return;
+    setActionError(null);
+    try {
+      await del(`/api/items/${item.id}`);
+      navigate('/items', { state: { notice: `Артикул ${item.code} удалён` } });
     } catch (cause) {
       setActionError(cause);
     }
@@ -62,6 +74,15 @@ export function ItemDetail() {
             {isAdmin ? (
               <Button variant={item.isArchived ? 'default' : 'danger'} onClick={toggleArchive}>
                 {item.isArchived ? 'Вернуть из архива' : 'В архив'}
+              </Button>
+            ) : null}
+            {isAdmin ? (
+              <Button
+                variant="danger"
+                onClick={remove}
+                title="Удалить можно только артикул без движений, остатка и связей"
+              >
+                Удалить
               </Button>
             ) : null}
           </>

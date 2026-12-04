@@ -362,6 +362,16 @@ export interface BoxListItem {
   createdAt: string;
 }
 
+export function listLocations(db: Db): string[] {
+  return all<{ location: string }>(
+    db,
+    `SELECT DISTINCT location
+       FROM boxes
+      WHERE location IS NOT NULL AND TRIM(location) <> ''
+      ORDER BY location`,
+  ).map((row) => row.location);
+}
+
 export function listBoxes(
   db: Db,
   filter: { search?: string; status?: BoxStatus; limit?: number; offset?: number },

@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import type { RefObject } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 
 export interface FetchState<T> {
@@ -50,6 +51,32 @@ export function useDebounced<T>(value: T, delayMs = 300): T {
     return () => clearTimeout(timer);
   }, [value, delayMs]);
   return debounced;
+}
+
+/**
+ * Сколько строк списка помещается на экран. Пересчитывается при изменении размера окна:
+ * список не прокручивается целиком, а листается страницами по этому числу строк.
+ */
+export function useFitRows(
+  rowHeight = 38,
+  minRows = 5,
+): { containerRef: RefObject<HTMLDivElement | null>; pageSize: number } {
+  const containerRef = useRef<HTMLDivElement>(null);
+  const [pageSize, setPageSize] = useState(minRows);
+
+  useEffect(() => {
+    const measure = (): void => {
+      const top = containerRef.current?.getBoundingClientRect().top ?? 240;
+      // запас на шапку таблицы, панель поиска, листалку и отступ снизу
+      const available = window.innerHeight - top - 130;
+      setPageSize(Math.max(minRows, Math.floor(available / rowHeight)));
+    };
+    measure();
+    window.addEventListener('resize', measure);
+    return () => window.removeEventListener('resize', measure);
+  }, [rowHeight, minRows]);
+
+  return { containerRef, pageSize };
 }
 
 /**

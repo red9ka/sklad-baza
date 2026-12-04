@@ -1,8 +1,9 @@
-import { useState } from 'react';
-import { patch, post } from '../api';
+import { useId, useState } from 'react';
+import { get, patch, post } from '../api';
 import { ErrorBox, Field } from '../components/UI';
 import { UNITS } from '../dictionary';
 import { formatQty } from '../format';
+import { useFetch } from '../hooks';
 import type { Item } from '../types';
 
 export function ItemForm({
@@ -25,6 +26,9 @@ export function ItemForm({
   );
   const [error, setError] = useState<unknown>(null);
   const [busy, setBusy] = useState(false);
+  const categoriesState = useFetch(() => get<{ categories: string[] }>('/api/items/categories'), []);
+  const categories = categoriesState.data?.categories ?? [];
+  const categoryListId = useId();
 
   const submit = async (event: React.FormEvent): Promise<void> => {
     event.preventDefault();
@@ -70,12 +74,18 @@ export function ItemForm({
       <Field label="Наименование" required>
         <input value={name} onChange={(event) => setName(event.target.value)} />
       </Field>
-      <Field label="Категория">
+      <Field label="Категория" hint="Можно выбрать из существующих или вписать новую">
         <input
           value={category}
+          list={categoryListId}
           onChange={(event) => setCategory(event.target.value)}
           placeholder="Например: Крепёж"
         />
+        <datalist id={categoryListId}>
+          {categories.map((value) => (
+            <option key={value} value={value} />
+          ))}
+        </datalist>
       </Field>
       <div className="form-grid">
         <Field label="Мин. остаток" hint="Порог для отчёта о дефиците">
