@@ -208,7 +208,7 @@ sudo systemctl start sklad-baza
 
 ```bash
 pnpm typecheck          # типы сервера и клиента
-pnpm test               # интеграционные тесты API (42 сценария)
+pnpm test               # интеграционные тесты API (53 сценария)
 pnpm build              # сборка клиента
 pnpm check:consistency  # сверка остатков коробок и изделий с журналом
 ```

@@ -56,7 +56,11 @@ export function OrderNew() {
         subtitle="Детали резервируются сразу; если их не хватает — заказ не создастся"
       />
       <form className="card stack" onSubmit={submit}>
-        <Field label="Изделие" required>
+        <Field
+          label="Изделие"
+          required
+          hint="В списке — только изделия с заполненной спецификацией; можно ввести артикул или название для поиска"
+        >
           {product ? (
             <div className="line-row">
               <span className="line-name">
@@ -67,7 +71,12 @@ export function OrderNew() {
               </button>
             </div>
           ) : (
-            <ItemPicker kind="product" onPick={setProduct} placeholder="Найти изделие…" />
+            <ItemPicker
+              kind="product"
+              onlyWithBom
+              onPick={setProduct}
+              placeholder="Выберите изделие или начните вводить артикул…"
+            />
           )}
         </Field>
         <div className="form-grid">

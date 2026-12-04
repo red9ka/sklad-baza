@@ -31,6 +31,7 @@ export function itemRoutes(deps: AppDeps): ExpressRouter {
       kind,
       category: queryText(req.query.category),
       includeArchived: queryBool(req.query.includeArchived),
+      hasBom: queryBool(req.query.hasBom),
     });
     res.json({ items: rows, categories: categoryList(deps.db) });
   });

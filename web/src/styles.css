@@ -1085,6 +1085,14 @@ table.table {
   overflow: auto;
 }
 
+.picker-head {
+  padding: 6px 10px;
+  border-bottom: 1px solid var(--border);
+  background: var(--surface-2);
+  color: var(--muted);
+  font-size: 12px;
+}
+
 .picker-item {
   padding: 8px 10px;
   cursor: pointer;

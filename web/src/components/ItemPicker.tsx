@@ -7,10 +7,13 @@ export function ItemPicker({
   kind,
   onPick,
   placeholder = 'Найти по артикулу или названию…',
+  onlyWithBom = false,
 }: {
   kind: 'part' | 'product';
   onPick: (item: Item) => void;
   placeholder?: string;
+  /** Показывать в раскрытом списке все изделия с заполненной спецификацией. */
+  onlyWithBom?: boolean;
 }) {
   const [query, setQuery] = useState('');
   const [items, setItems] = useState<Item[]>([]);
@@ -18,20 +21,23 @@ export function ItemPicker({
   const [busy, setBusy] = useState(false);
   const debounced = useDebounced(query, 250);
   const containerRef = useRef<HTMLDivElement | null>(null);
+  const text = debounced.trim();
 
   useEffect(() => {
-    const text = debounced.trim();
-    if (text.length === 0) {
+    if (!open) return;
+    if (text.length === 0 && !onlyWithBom) {
       setItems([]);
       return;
     }
     let cancelled = false;
     setBusy(true);
-    get<{ items: Item[] }>(`/api/items?search=${encodeURIComponent(text)}&kind=${kind}`)
+    const params = new URLSearchParams({ kind });
+    if (text) params.set('search', text);
+    if (onlyWithBom) params.set('hasBom', '1');
+    get<{ items: Item[] }>(`/api/items?${params.toString()}`)
       .then((response) => {
         if (cancelled) return;
-        setItems(response.items.filter((item) => !item.isArchived).slice(0, 15));
-        setOpen(true);
+        setItems(response.items.filter((item) => !item.isArchived).slice(0, 50));
       })
       .catch(() => {
         if (!cancelled) setItems([]);
@@ -42,7 +48,7 @@ export function ItemPicker({
     return () => {
       cancelled = true;
     };
-  }, [debounced, kind]);
+  }, [open, text, kind, onlyWithBom]);
 
   useEffect(() => {
     const onClick = (event: MouseEvent): void => {
@@ -53,6 +59,12 @@ export function ItemPicker({
     document.addEventListener('mousedown', onClick);
     return () => document.removeEventListener('mousedown', onClick);
   }, []);
+
+  const emptyLabel = text
+    ? 'Ничего не найдено'
+    : onlyWithBom
+      ? 'Нет изделий с заполненной спецификацией'
+      : '';
 
   return (
     <div className="picker" ref={containerRef}>
@@ -71,9 +83,17 @@ export function ItemPicker({
       />
       {open ? (
         <div className="picker-results">
-          {busy && items.length === 0 ? <div className="picker-item muted">Поиск…</div> : null}
-          {!busy && items.length === 0 && debounced.trim().length > 0 ? (
-            <div className="picker-item muted">Ничего не найдено</div>
+          {!text && onlyWithBom && items.length > 0 ? (
+            <div className="picker-head">
+              Изделия со спецификацией: {items.length}
+              {items.length === 50 ? ' (первые 50)' : ''}
+            </div>
+          ) : null}
+          {busy && items.length === 0 ? (
+            <div className="picker-item muted">{text ? 'Поиск…' : 'Загружаем список…'}</div>
+          ) : null}
+          {!busy && items.length === 0 && emptyLabel ? (
+            <div className="picker-item muted">{emptyLabel}</div>
           ) : null}
           {items.map((item) => (
             <div

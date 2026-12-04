@@ -86,4 +86,32 @@ describe('артикулы', () => {
     assert.ok(Array.isArray(categories));
     assert.ok(categories.includes('Крепёж'));
   });
+
+  it('отдаёт только изделия с непустой спецификацией', async () => {
+    const partId = createPart(server.db, 'BOM-ONLY-PART');
+    const withBom = createProduct(server.db, 'BOM-ONLY-PROD-1');
+    const withoutBom = createProduct(server.db, 'BOM-ONLY-PROD-2');
+    setBomLines(server.db, withBom, [[partId, 1000]]);
+
+    const response = await admin.get('/api/items?kind=product&hasBom=1');
+    assert.equal(response.status, 200, JSON.stringify(response.data));
+    const items = response.data.items as { id: number; kind: string }[];
+
+    assert.ok(items.some((item) => item.id === withBom));
+    assert.ok(!items.some((item) => item.id === withoutBom));
+    assert.ok(!items.some((item) => item.id === partId));
+    assert.ok(items.every((item) => item.kind === 'product'));
+  });
+
+  it('без флага hasBom изделие без спецификации тоже попадает в список', async () => {
+    const withoutBom = createProduct(server.db, 'BOM-ONLY-PROD-3');
+
+    const response = await admin.get('/api/items?kind=product&search=BOM-ONLY-PROD-3');
+    assert.equal(response.status, 200, JSON.stringify(response.data));
+    const items = response.data.items as { id: number }[];
+    assert.deepEqual(
+      items.map((item) => item.id),
+      [withoutBom],
+    );
+  });
 });

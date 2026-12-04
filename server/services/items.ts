@@ -108,11 +108,20 @@ export function validateKind(kind: unknown): ItemKind {
 
 export function listItems(
   db: Db,
-  filter: { search?: string; kind?: ItemKind; category?: string; includeArchived?: boolean },
+  filter: {
+    search?: string;
+    kind?: ItemKind;
+    category?: string;
+    includeArchived?: boolean;
+    hasBom?: boolean;
+  },
 ): ItemView[] {
   const where: string[] = [];
   const params: unknown[] = [];
   if (!filter.includeArchived) where.push('is_archived = 0');
+  if (filter.hasBom) {
+    where.push('EXISTS (SELECT 1 FROM bom_lines bl WHERE bl.product_item_id = items.id)');
+  }
   if (filter.kind) {
     where.push('kind = ?');
     params.push(filter.kind);
