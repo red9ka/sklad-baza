@@ -1,10 +1,12 @@
 import { useState } from 'react';
+import { Link, useSearchParams } from 'react-router-dom';
 import { ApiError, api, get, patch, post } from '../api';
 import { useAuth } from '../auth';
-import { Badge, Button, Empty, ErrorBox, Field, Modal, Notice, PageHeader, Spinner, Tabs } from '../components/UI';
+import { BuildInfo } from '../components/BuildInfo';
+import { Badge, Button, Empty, ErrorBox, Field, Notice, PageHeader, Spinner, Tabs } from '../components/UI';
 import { BACKUP_MODE_LABELS, ROLE_LABELS, WEEKDAYS } from '../dictionary';
 import { formatBytes, formatDateTime } from '../format';
-import { useFetch } from '../hooks';
+import { useFetch, useFlash } from '../hooks';
 import type {
   AdminUser,
   AppSettings,
@@ -13,33 +15,43 @@ import type {
   BackupSchedule,
   BackupStatus,
   LabelConfig,
-  Role,
 } from '../types';
 
 type AdminTab = 'import' | 'audit' | 'users' | 'backup' | 'settings';
 
+const ADMIN_TABS: { id: AdminTab; label: string }[] = [
+  { id: 'import', label: 'Импорт Excel' },
+  { id: 'audit', label: 'Аудит' },
+  { id: 'users', label: 'Пользователи' },
+  { id: 'backup', label: 'Бэкапы' },
+  { id: 'settings', label: 'Настройки' },
+];
+
+function isAdminTab(value: string | null): value is AdminTab {
+  return ADMIN_TABS.some((tab) => tab.id === value);
+}
+
 export function Admin() {
-  const [tab, setTab] = useState<AdminTab>('import');
+  const [searchParams, setSearchParams] = useSearchParams();
+  const queryTab = searchParams.get('tab');
+  const tab: AdminTab = isAdminTab(queryTab) ? queryTab : 'import';
+  const notice = useFlash();
+
+  const changeTab = (next: AdminTab): void => {
+    setSearchParams(next === 'import' ? {} : { tab: next }, { replace: true });
+  };
 
   return (
     <div>
-      <PageHeader title="Администрирование" subtitle="Пользователи, импорт, резервные копии и настройки" />
-      <Tabs
-        tabs={[
-          { id: 'import', label: 'Импорт Excel' },
-          { id: 'audit', label: 'Аудит' },
-          { id: 'users', label: 'Пользователи' },
-          { id: 'backup', label: 'Бэкапы' },
-          { id: 'settings', label: 'Настройки' },
-        ]}
-        active={tab}
-        onChange={setTab}
-      />
+      <PageHeader title="Администрирование" subtitle="Разделы администрирования" />
+      <Tabs tabs={ADMIN_TABS} active={tab} onChange={changeTab} />
+      {notice ? <Notice tone="ok">{notice}</Notice> : null}
       {tab === 'import' ? <ImportTab /> : null}
       {tab === 'audit' ? <AuditTab /> : null}
       {tab === 'users' ? <UsersTab /> : null}
       {tab === 'backup' ? <BackupTab /> : null}
       {tab === 'settings' ? <SettingsTab /> : null}
+      <BuildInfo />
     </div>
   );
 }
@@ -47,8 +59,6 @@ export function Admin() {
 function UsersTab() {
   const { timezone } = useAuth();
   const state = useFetch(() => get<{ users: AdminUser[] }>('/api/admin/users'), []);
-  const [creating, setCreating] = useState(false);
-  const [editing, setEditing] = useState<AdminUser | null>(null);
   const [credentials, setCredentials] = useState<{ login: string; password: string } | null>(null);
   const [error, setError] = useState<unknown>(null);
 
@@ -79,9 +89,9 @@ function UsersTab() {
   return (
     <div>
       <div className="row" style={{ marginBottom: 12 }}>
-        <Button variant="primary" onClick={() => setCreating(true)}>
+        <Link className="btn btn-primary" to="/admin/users/new">
           Добавить пользователя
-        </Button>
+        </Link>
         <span className="muted small">Всего учётных записей: {users.length}</span>
       </div>
 
@@ -133,9 +143,9 @@ function UsersTab() {
                   </td>
                   <td className="right">
                     <div className="row" style={{ justifyContent: 'flex-end', gap: 6 }}>
-                      <button type="button" className="link" onClick={() => setEditing(user)}>
+                      <Link className="link" to={`/admin/users/${user.id}/edit`}>
                         Изменить
-                      </button>
+                      </Link>
                       <button type="button" className="link" onClick={() => resetPassword(user)}>
                         Сбросить пароль
                       </button>
@@ -152,164 +162,7 @@ function UsersTab() {
           </table>
         </div>
       ) : null}
-
-      {creating ? (
-        <CreateUserModal
-          onClose={() => setCreating(false)}
-          onCreated={(login, password) => {
-            setCreating(false);
-            setCredentials({ login, password });
-            state.reload();
-          }}
-        />
-      ) : null}
-
-      {editing ? (
-        <EditUserModal
-          user={editing}
-          onClose={() => setEditing(null)}
-          onSaved={() => {
-            setEditing(null);
-            state.reload();
-          }}
-        />
-      ) : null}
     </div>
-  );
-}
-
-function CreateUserModal({
-  onClose,
-  onCreated,
-}: {
-  onClose: () => void;
-  onCreated: (login: string, password: string) => void;
-}) {
-  const [login, setLogin] = useState('');
-  const [fullName, setFullName] = useState('');
-  const [role, setRole] = useState<Role>('storekeeper');
-  const [error, setError] = useState<unknown>(null);
-  const [busy, setBusy] = useState(false);
-
-  const submit = async (): Promise<void> => {
-    setBusy(true);
-    setError(null);
-    try {
-      const response = await post<{ user: AdminUser; tempPassword: string }>('/api/admin/users', {
-        login,
-        fullName,
-        role,
-      });
-      onCreated(response.user.login, response.tempPassword);
-    } catch (cause) {
-      setError(cause);
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  return (
-    <Modal
-      title="Новый пользователь"
-      onClose={onClose}
-      footer={
-        <>
-          <Button onClick={onClose}>Отмена</Button>
-          <Button variant="primary" onClick={submit} disabled={busy || !login || !fullName}>
-            {busy ? 'Создаём…' : 'Создать'}
-          </Button>
-        </>
-      }
-    >
-      <div className="stack">
-        <Field label="Логин" hint="Латиница, 3–32 символа: буквы, цифры, точка, дефис" required>
-          <input value={login} onChange={(event) => setLogin(event.target.value.toLowerCase())} />
-        </Field>
-        <Field label="ФИО" required>
-          <input value={fullName} onChange={(event) => setFullName(event.target.value)} />
-        </Field>
-        <Field label="Роль">
-          <select value={role} onChange={(event) => setRole(event.target.value as Role)}>
-            {Object.entries(ROLE_LABELS).map(([value, label]) => (
-              <option key={value} value={value}>
-                {label}
-              </option>
-            ))}
-          </select>
-        </Field>
-        {error ? <ErrorBox error={error} /> : null}
-        <p className="muted small">Пароль будет сгенерирован и показан один раз.</p>
-      </div>
-    </Modal>
-  );
-}
-
-function EditUserModal({
-  user,
-  onClose,
-  onSaved,
-}: {
-  user: AdminUser;
-  onClose: () => void;
-  onSaved: () => void;
-}) {
-  const [fullName, setFullName] = useState(user.fullName);
-  const [role, setRole] = useState<Role>(user.role);
-  const [isActive, setIsActive] = useState(user.isActive);
-  const [error, setError] = useState<unknown>(null);
-  const [busy, setBusy] = useState(false);
-
-  const save = async (): Promise<void> => {
-    setBusy(true);
-    setError(null);
-    try {
-      await patch(`/api/admin/users/${user.id}`, { fullName, role, isActive });
-      onSaved();
-    } catch (cause) {
-      setError(cause);
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  return (
-    <Modal
-      title={`Пользователь ${user.login}`}
-      onClose={onClose}
-      footer={
-        <>
-          <Button onClick={onClose}>Отмена</Button>
-          <Button variant="primary" onClick={save} disabled={busy || !fullName}>
-            {busy ? 'Сохраняем…' : 'Сохранить'}
-          </Button>
-        </>
-      }
-    >
-      <div className="stack">
-        <Field label="ФИО" required>
-          <input value={fullName} onChange={(event) => setFullName(event.target.value)} />
-        </Field>
-        <Field label="Роль">
-          <select value={role} onChange={(event) => setRole(event.target.value as Role)}>
-            {Object.entries(ROLE_LABELS).map(([value, label]) => (
-              <option key={value} value={value}>
-                {label}
-              </option>
-            ))}
-          </select>
-        </Field>
-        <label className="row" style={{ gap: 8 }}>
-          <input
-            type="checkbox"
-            checked={isActive}
-            style={{ width: 'auto', minHeight: 'auto' }}
-            onChange={(event) => setIsActive(event.target.checked)}
-          />
-          Учётная запись активна
-        </label>
-        {error ? <ErrorBox error={error} /> : null}
-      </div>
-    </Modal>
   );
 }
 

@@ -6,7 +6,7 @@ import { OrderStatusBadge } from '../components/Badges';
 import { Badge, Button, Empty, ErrorBox, Field, Notice, PageHeader, Spinner } from '../components/UI';
 import { MOVEMENT_LABELS, MOVEMENT_TONES } from '../dictionary';
 import { formatDate, formatDateTime, formatQty } from '../format';
-import { useFetch } from '../hooks';
+import { useFetch, useFlash } from '../hooks';
 import type { Movement, Order } from '../types';
 import { ShortagesFromError } from './Orders';
 
@@ -15,6 +15,7 @@ export function OrderDetail() {
   const orderId = Number(id);
   const { canAssemble, timezone } = useAuth();
   const state = useFetch(() => get<{ order: Order }>(`/api/orders/${orderId}`), [orderId]);
+  const notice = useFlash();
   const history = useFetch(
     () => get<{ movements: Movement[] }>(`/api/movements?orderId=${orderId}&limit=100`),
     [orderId],
@@ -100,6 +101,7 @@ export function OrderDetail() {
         }
       />
 
+      {notice ? <Notice tone="ok">{notice}</Notice> : null}
       {pageError ? <ErrorBox error={pageError} /> : null}
 
       <div className="grid-cards">

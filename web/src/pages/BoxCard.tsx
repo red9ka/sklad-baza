@@ -4,21 +4,11 @@ import { get, post } from '../api';
 import { useAuth } from '../auth';
 import { BoxStatusBadge } from '../components/Badges';
 import { BoxContents } from '../components/BoxContents';
-import { LinesEditor, linesPayload, type LineDraft } from '../components/LinesEditor';
-import { Badge, Button, Empty, ErrorBox, Field, Modal, Notice, PageHeader, Spinner } from '../components/UI';
+import { Badge, Button, Empty, ErrorBox, Notice, PageHeader, Spinner } from '../components/UI';
 import { MOVEMENT_LABELS, MOVEMENT_TONES } from '../dictionary';
 import { formatDateTime, formatQty } from '../format';
-import { useFetch } from '../hooks';
+import { useFetch, useFlash } from '../hooks';
 import type { Box, Movement } from '../types';
-
-type ActionKind = 'receipt' | 'issue' | 'inventory' | 'move';
-
-const ACTION_TITLES: Record<ActionKind, string> = {
-  receipt: 'Приход в коробку',
-  issue: 'Расход из коробки',
-  inventory: 'Инвентаризация коробки',
-  move: 'Переместить коробку',
-};
 
 function BoxHistory({
   boxId,
@@ -112,13 +102,9 @@ export function BoxCard() {
   const { id } = useParams<{ id: string }>();
   const { canManageBoxes, isAdmin, timezone } = useAuth();
   const state = useFetch(() => get<{ box: Box }>(`/api/boxes/${id}`), [id]);
+  const notice = useFlash();
 
-  const [action, setAction] = useState<ActionKind | null>(null);
-  const [lines, setLines] = useState<LineDraft[]>([]);
-  const [location, setLocation] = useState('');
-  const [modalError, setModalError] = useState<unknown>(null);
   const [pageError, setPageError] = useState<unknown>(null);
-  const [busy, setBusy] = useState(false);
   const [refreshKey, setRefreshKey] = useState(0);
 
   const box = state.data?.box;
@@ -129,46 +115,6 @@ export function BoxCard() {
 
   const isActive = box.status === 'active';
   const canEdit = canManageBoxes && isActive;
-
-  const openAction = (kind: ActionKind): void => {
-    setModalError(null);
-    setLines(
-      kind === 'inventory'
-        ? box.lines.map((line) => ({
-            itemId: line.itemId,
-            code: line.code,
-            name: line.name,
-            unit: line.unit,
-            qty: formatQty(line.qtyMilli, line.unit),
-          }))
-        : [],
-    );
-    setLocation(box.location ?? '');
-    setAction(kind);
-  };
-
-  const runAction = async (): Promise<void> => {
-    setBusy(true);
-    setModalError(null);
-    try {
-      if (action === 'move') {
-        await post(`/api/boxes/${box.id}/move`, { location });
-      } else if (action === 'receipt') {
-        await post(`/api/boxes/${box.id}/receipt`, { lines: linesPayload(lines) });
-      } else if (action === 'issue') {
-        await post(`/api/boxes/${box.id}/issue`, { lines: linesPayload(lines) });
-      } else if (action === 'inventory') {
-        await post(`/api/boxes/${box.id}/inventory`, { lines: linesPayload(lines) });
-      }
-      setAction(null);
-      state.reload();
-      setRefreshKey((value) => value + 1);
-    } catch (cause) {
-      setModalError(cause);
-    } finally {
-      setBusy(false);
-    }
-  };
 
   const closeBox = async (): Promise<void> => {
     if (!window.confirm('Закрыть коробку? Она должна быть пустой.')) return;
@@ -218,10 +164,18 @@ export function BoxCard() {
             </Link>
             {canEdit ? (
               <>
-                <Button onClick={() => openAction('receipt')}>Приход</Button>
-                <Button onClick={() => openAction('issue')}>Расход</Button>
-                <Button onClick={() => openAction('move')}>Переместить</Button>
-                <Button onClick={() => openAction('inventory')}>Пересчёт</Button>
+                <Link className="btn" to={`/boxes/${box.id}/actions/receipt`}>
+                  Приход
+                </Link>
+                <Link className="btn" to={`/boxes/${box.id}/actions/issue`}>
+                  Расход
+                </Link>
+                <Link className="btn" to={`/boxes/${box.id}/actions/move`}>
+                  Переместить
+                </Link>
+                <Link className="btn" to={`/boxes/${box.id}/actions/inventory`}>
+                  Пересчёт
+                </Link>
                 <Button variant="danger" onClick={closeBox}>
                   Закрыть
                 </Button>
@@ -238,6 +192,7 @@ export function BoxCard() {
         </Notice>
       ) : null}
 
+      {notice ? <Notice tone="ok">{notice}</Notice> : null}
       {pageError ? <ErrorBox error={pageError} /> : null}
 
       <div className="section box-layout">
@@ -272,51 +227,6 @@ export function BoxCard() {
           setRefreshKey((value) => value + 1);
         }} />
       </div>
-
-      {action ? (
-        <Modal
-          title={ACTION_TITLES[action]}
-          onClose={() => setAction(null)}
-          footer={
-            <>
-              <Button onClick={() => setAction(null)}>Отмена</Button>
-              <Button
-                variant="primary"
-                onClick={runAction}
-                disabled={busy || (action !== 'move' && lines.length === 0)}
-              >
-                {busy ? 'Выполняем…' : 'Применить'}
-              </Button>
-            </>
-          }
-        >
-          {action === 'move' ? (
-            <Field label="Новое место хранения" hint="Например: Стеллаж Б, полка 1">
-              <input value={location} onChange={(event) => setLocation(event.target.value)} autoFocus />
-            </Field>
-          ) : (
-            <div className="stack">
-              {action === 'inventory' ? (
-                <Notice tone="warn">
-                  Укажите фактическое количество по всем позициям. Позиции, убранные из списка, будут списаны в ноль.
-                </Notice>
-              ) : null}
-              <LinesEditor
-                lines={lines}
-                onChange={setLines}
-                qtyLabel={action === 'inventory' ? 'Факт' : 'Количество'}
-                emptyHint={action === 'inventory'
-                  ? 'В коробке нет позиций — добавьте найденные.'
-                  : 'Добавьте позиции через поиск.'}
-              />
-            </div>
-          )}
-          {modalError ? <ErrorBox error={modalError} /> : null}
-          <p className="muted small" style={{ marginTop: 10 }}>
-            Операция попадёт в журнал. Отменить её сможет администратор через сторно.
-          </p>
-        </Modal>
-      ) : null}
     </div>
   );
 }

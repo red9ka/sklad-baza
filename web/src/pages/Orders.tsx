@@ -1,13 +1,12 @@
 import { useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
-import { ApiError, get, post } from '../api';
+import { Link } from 'react-router-dom';
+import { ApiError, get } from '../api';
 import { useAuth } from '../auth';
 import { OrderStatusBadge, ShortageTable } from '../components/Badges';
-import { ItemPicker } from '../components/ItemPicker';
-import { Button, Empty, ErrorBox, Field, Modal, PageHeader, Spinner } from '../components/UI';
+import { Empty, ErrorBox, Field, PageHeader, Spinner } from '../components/UI';
 import { formatDate, formatQty } from '../format';
 import { useDebounced, useFetch } from '../hooks';
-import type { Item, Order, Shortage } from '../types';
+import type { Order, Shortage } from '../types';
 
 export function ShortagesFromError({ error }: { error: unknown }) {
   if (!(error instanceof ApiError)) return null;
@@ -18,10 +17,8 @@ export function ShortagesFromError({ error }: { error: unknown }) {
 
 export function Orders() {
   const { canAssemble, timezone } = useAuth();
-  const navigate = useNavigate();
   const [search, setSearch] = useState('');
   const [status, setStatus] = useState<'open' | 'all' | 'done' | 'cancelled'>('open');
-  const [creating, setCreating] = useState(false);
   const debounced = useDebounced(search, 250);
 
   const state = useFetch(() => {
@@ -41,9 +38,9 @@ export function Orders() {
         subtitle="Заказы резервируют детали, сборка списывает их по FIFO"
         actions={
           canAssemble ? (
-            <Button variant="primary" onClick={() => setCreating(true)}>
+            <Link className="btn btn-primary" to="/orders/new">
               Новый заказ
-            </Button>
+            </Link>
           ) : null
         }
       />
@@ -111,95 +108,6 @@ export function Orders() {
           </div>
         )
       ) : null}
-
-      {creating ? (
-        <OrderCreateModal
-          onClose={() => setCreating(false)}
-          onCreated={(order) => {
-            setCreating(false);
-            navigate(`/orders/${order.id}`);
-          }}
-        />
-      ) : null}
     </div>
-  );
-}
-
-function OrderCreateModal({
-  onClose,
-  onCreated,
-}: {
-  onClose: () => void;
-  onCreated: (order: Order) => void;
-}) {
-  const [product, setProduct] = useState<Item | null>(null);
-  const [qty, setQty] = useState('1');
-  const [dueDate, setDueDate] = useState('');
-  const [comment, setComment] = useState('');
-  const [error, setError] = useState<unknown>(null);
-  const [busy, setBusy] = useState(false);
-
-  const submit = async (): Promise<void> => {
-    if (!product) return;
-    setBusy(true);
-    setError(null);
-    try {
-      const response = await post<{ order: Order }>('/api/orders', {
-        productItemId: product.id,
-        qty,
-        dueDate: dueDate || undefined,
-        comment: comment || undefined,
-      });
-      onCreated(response.order);
-    } catch (cause) {
-      setError(cause);
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  return (
-    <Modal
-      title="Новый заказ на изготовление"
-      onClose={onClose}
-      footer={
-        <>
-          <Button onClick={onClose}>Отмена</Button>
-          <Button variant="primary" onClick={submit} disabled={busy || !product || !qty}>
-            {busy ? 'Резервируем…' : 'Создать и зарезервировать'}
-          </Button>
-        </>
-      }
-    >
-      <div className="stack">
-        <Field label="Изделие" required>
-          {product ? (
-            <div className="line-row">
-              <span className="line-name">
-                <span className="mono small">{product.code}</span> {product.name}
-              </span>
-              <button type="button" className="link" onClick={() => setProduct(null)}>
-                сменить
-              </button>
-            </div>
-          ) : (
-            <ItemPicker kind="product" onPick={setProduct} placeholder="Найти изделие…" />
-          )}
-        </Field>
-        <div className="form-grid">
-          <Field label="Количество изделий" required>
-            <input value={qty} inputMode="decimal" onChange={(event) => setQty(event.target.value)} />
-          </Field>
-          <Field label="Срок изготовления">
-            <input type="date" value={dueDate} onChange={(event) => setDueDate(event.target.value)} />
-          </Field>
-        </div>
-        <Field label="Комментарий">
-          <input value={comment} onChange={(event) => setComment(event.target.value)} />
-        </Field>
-        {error ? <ErrorBox error={error} /> : null}
-        <ShortagesFromError error={error} />
-      </div>
-    </Modal>
   );
 }

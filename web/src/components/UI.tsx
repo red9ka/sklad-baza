@@ -110,37 +110,6 @@ export function PageHeader({
   );
 }
 
-export function Modal({
-  title,
-  children,
-  onClose,
-  footer,
-  wide = false,
-}: {
-  title: string;
-  children: ReactNode;
-  onClose: () => void;
-  footer?: ReactNode;
-  wide?: boolean;
-}) {
-  return (
-    <div className="modal-backdrop" onMouseDown={(event) => {
-      if (event.target === event.currentTarget) onClose();
-    }}>
-      <div className={`modal ${wide ? 'modal-wide' : ''}`.trim()} role="dialog" aria-modal="true" aria-label={title}>
-        <div className="modal-head">
-          <h2>{title}</h2>
-          <button type="button" className="icon-btn" onClick={onClose} aria-label="Закрыть">
-            ×
-          </button>
-        </div>
-        <div className="modal-body">{children}</div>
-        {footer ? <div className="modal-foot">{footer}</div> : null}
-      </div>
-    </div>
-  );
-}
-
 export function Tabs<T extends string>({
   tabs,
   active,

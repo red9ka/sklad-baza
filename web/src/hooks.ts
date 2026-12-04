@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { useLocation, useNavigate } from 'react-router-dom';
 
 export interface FetchState<T> {
   data: T | null;
@@ -49,4 +50,24 @@ export function useDebounced<T>(value: T, delayMs = 300): T {
     return () => clearTimeout(timer);
   }, [value, delayMs]);
   return debounced;
+}
+
+/**
+ * Сообщение, переданное при переходе (`navigate(path, { state: { notice } })`).
+ * Возвращается один раз: адрес сразу очищается, чтобы F5 не показывал его снова.
+ */
+export function useFlash(): string | null {
+  const location = useLocation();
+  const navigate = useNavigate();
+  const [notice] = useState<string | null>(
+    () => (location.state as { notice?: string } | null)?.notice ?? null,
+  );
+
+  useEffect(() => {
+    if (!notice) return;
+    navigate(`${location.pathname}${location.search}`, { replace: true, state: null });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  return notice;
 }

@@ -2,8 +2,7 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { get } from '../api';
 import { useAuth } from '../auth';
-import { ItemForm } from '../components/ItemForm';
-import { Badge, Button, Empty, ErrorBox, Field, Modal, PageHeader, Spinner } from '../components/UI';
+import { Badge, Empty, ErrorBox, Field, PageHeader, Spinner } from '../components/UI';
 import { useDebounced, useFetch } from '../hooks';
 import { formatMoney, formatQty } from '../format';
 import type { Item } from '../types';
@@ -13,7 +12,6 @@ export function Items() {
   const [search, setSearch] = useState('');
   const [kind, setKind] = useState<'all' | 'part' | 'product'>('all');
   const [includeArchived, setIncludeArchived] = useState(false);
-  const [creating, setCreating] = useState(false);
   const debounced = useDebounced(search, 250);
 
   const state = useFetch(() => {
@@ -33,9 +31,9 @@ export function Items() {
         subtitle="Детали и изделия, остатки и резервы"
         actions={
           isAdmin ? (
-            <Button variant="primary" onClick={() => setCreating(true)}>
+            <Link className="btn btn-primary" to="/items/new">
               Добавить артикул
-            </Button>
+            </Link>
           ) : null
         }
       />
@@ -129,18 +127,6 @@ export function Items() {
             </table>
           </div>
         )
-      ) : null}
-
-      {creating ? (
-        <Modal title="Новый артикул" onClose={() => setCreating(false)}>
-          <ItemForm
-            onCancel={() => setCreating(false)}
-            onSaved={() => {
-              setCreating(false);
-              state.reload();
-            }}
-          />
-        </Modal>
       ) : null}
     </div>
   );

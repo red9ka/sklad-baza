@@ -1,25 +1,19 @@
 import { useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { get, post, put } from '../api';
+import { get, post } from '../api';
 import { useAuth } from '../auth';
-import { ItemForm } from '../components/ItemForm';
-import { LinesEditor, linesPayload, type LineDraft } from '../components/LinesEditor';
-import { Badge, Button, Empty, ErrorBox, Modal, PageHeader, Spinner } from '../components/UI';
+import { Badge, Button, Empty, ErrorBox, Notice, PageHeader, Spinner } from '../components/UI';
 import { formatMoney, formatQty } from '../format';
-import { useFetch } from '../hooks';
-import type { Item, ItemDetail as ItemDetailType } from '../types';
+import { useFetch, useFlash } from '../hooks';
+import type { ItemDetail as ItemDetailType } from '../types';
 
 export function ItemDetail() {
   const { id } = useParams();
   const itemId = Number(id);
   const { isAdmin, canManageBoxes } = useAuth();
   const state = useFetch(() => get<{ item: ItemDetailType }>(`/api/items/${itemId}`), [itemId]);
+  const notice = useFlash();
 
-  const [editing, setEditing] = useState(false);
-  const [bomOpen, setBomOpen] = useState(false);
-  const [bomLines, setBomLines] = useState<LineDraft[]>([]);
-  const [bomError, setBomError] = useState<unknown>(null);
-  const [bomBusy, setBomBusy] = useState(false);
   const [actionError, setActionError] = useState<unknown>(null);
 
   const item = state.data?.item;
@@ -27,38 +21,6 @@ export function ItemDetail() {
   if (state.loading) return <Spinner label="Загружаем артикул…" />;
   if (state.error) return <ErrorBox error={state.error} onRetry={state.reload} />;
   if (!item) return <Empty>Артикул не найден</Empty>;
-
-  const openBom = (): void => {
-    setBomLines(
-      item.bom.map((line) => ({
-        itemId: line.componentItemId,
-        code: line.code,
-        name: line.name,
-        unit: line.unit,
-        qty: formatQty(line.qtyPerUnitMilli, line.unit),
-      })),
-    );
-    setBomError(null);
-    setBomOpen(true);
-  };
-
-  const saveBom = async (): Promise<void> => {
-    setBomBusy(true);
-    setBomError(null);
-    try {
-      const payload = linesPayload(bomLines).map((line) => ({
-        componentItemId: line.itemId,
-        qty: line.qty,
-      }));
-      await put(`/api/items/${item.id}/bom`, { lines: payload });
-      setBomOpen(false);
-      state.reload();
-    } catch (cause) {
-      setBomError(cause);
-    } finally {
-      setBomBusy(false);
-    }
-  };
 
   const toggleArchive = async (): Promise<void> => {
     setActionError(null);
@@ -93,7 +55,9 @@ export function ItemDetail() {
               К списку
             </Link>
             {isAdmin ? (
-              <Button onClick={() => setEditing(true)}>Изменить</Button>
+              <Link className="btn" to={`/items/${item.id}/edit`}>
+                Изменить
+              </Link>
             ) : null}
             {isAdmin ? (
               <Button variant={item.isArchived ? 'default' : 'danger'} onClick={toggleArchive}>
@@ -104,6 +68,7 @@ export function ItemDetail() {
         }
       />
 
+      {notice ? <Notice tone="ok">{notice}</Notice> : null}
       {actionError ? <ErrorBox error={actionError} /> : null}
 
       <div className="grid-cards">
@@ -137,7 +102,9 @@ export function ItemDetail() {
             <h2>Спецификация (BOM)</h2>
             {isAdmin ? (
               <div className="row">
-                <Button onClick={openBom}>{item.bom.length > 0 ? 'Изменить BOM' : 'Задать BOM'}</Button>
+                <Link className="btn" to={`/items/${item.id}/bom`}>
+                  {item.bom.length > 0 ? 'Изменить BOM' : 'Задать BOM'}
+                </Link>
               </div>
             ) : null}
           </div>
@@ -236,45 +203,6 @@ export function ItemDetail() {
           ) : null}
         </>
       )}
-
-      {editing ? (
-        <Modal title="Изменить артикул" onClose={() => setEditing(false)}>
-          <ItemForm
-            item={item as Item}
-            onCancel={() => setEditing(false)}
-            onSaved={() => {
-              setEditing(false);
-              state.reload();
-            }}
-          />
-        </Modal>
-      ) : null}
-
-      {bomOpen ? (
-        <Modal
-          title="Спецификация изделия"
-          onClose={() => setBomOpen(false)}
-          footer={
-            <>
-              <Button onClick={() => setBomOpen(false)}>Отмена</Button>
-              <Button variant="primary" onClick={saveBom} disabled={bomBusy}>
-                {bomBusy ? 'Сохраняем…' : 'Сохранить BOM'}
-              </Button>
-            </>
-          }
-        >
-          <p className="muted small" style={{ marginBottom: 10 }}>
-            Количество — расход на одно изделие, в единицах измерения детали.
-          </p>
-          <LinesEditor
-            lines={bomLines}
-            onChange={setBomLines}
-            qtyLabel="На 1 изделие"
-            emptyHint="Добавьте детали, из которых собирается изделие."
-          />
-          {bomError ? <ErrorBox error={bomError} /> : null}
-        </Modal>
-      ) : null}
     </div>
   );
 }
