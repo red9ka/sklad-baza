@@ -1119,6 +1119,18 @@ table.table {
     display: none;
   }
 
+  .header-user {
+    margin-left: auto;
+    min-width: 0;
+  }
+
+  .header-user > span {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
   .container {
     padding: 14px 12px 84px;
   }
@@ -1180,6 +1192,44 @@ table.table {
 
   .qr-code {
     font-size: 26px;
+  }
+}
+
+@media (max-width: 640px) {
+  /* Шапка в две строки: бренд, затем имя пользователя и «Выйти». */
+  .app-header-inner {
+    flex-wrap: wrap;
+    gap: 4px 10px;
+    padding: 8px 12px 10px;
+  }
+
+  .brand {
+    min-width: 0;
+    flex: 1 1 auto;
+    overflow: hidden;
+  }
+
+  .brand-company {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .header-user {
+    flex: 1 1 100%;
+    justify-content: space-between;
+    gap: 8px;
+    font-size: 12px;
+    margin-left: 0;
+  }
+
+  .header-user > span {
+    flex: 1 1 auto;
+  }
+
+  .header-user .btn {
+    flex: 0 0 auto;
+    padding: 2px 6px;
   }
 }
 
