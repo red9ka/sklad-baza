@@ -973,6 +973,19 @@ table.table {
   gap: var(--gap);
   align-content: start;
   box-shadow: var(--shadow);
+  position: relative;
+}
+
+/* Линии для ручной резки: рисуются поверх ячеек, координаты — в миллиметрах A4. */
+.label-grid {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 210mm;
+  height: 297mm;
+  pointer-events: none;
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
 }
 
 .label-sheet + .label-sheet {
@@ -1032,6 +1045,25 @@ table.table {
   font-size: 6pt;
   color: #64748b;
   word-break: break-all;
+}
+
+/* Выбор цвета линий сетки: готовые образцы рядом с пикером. */
+.swatch {
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border: 1px solid var(--border-strong);
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.swatch.active {
+  outline: 2px solid var(--primary);
+  outline-offset: 1px;
+}
+
+.swatch:hover {
+  border-color: var(--text);
 }
 
 /* ---------- lines editor ---------- */
@@ -1265,6 +1297,11 @@ table.table {
     box-shadow: none;
     margin: 0;
     break-after: page;
+  }
+
+  /* Пунктирные рамки — ориентир только на экране; на печать идёт лишь выбранная сетка. */
+  .sticker {
+    border-color: transparent;
   }
 
   .label-sheet:last-child {

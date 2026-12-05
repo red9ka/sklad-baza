@@ -7,6 +7,7 @@ import { Badge, Button, Empty, ErrorBox, Field, Notice, PageHeader, Spinner, Tab
 import { BACKUP_MODE_LABELS, ROLE_LABELS, WEEKDAYS } from '../dictionary';
 import { formatBytes, formatDateTime } from '../format';
 import { useFetch, useFlash } from '../hooks';
+import { GRID_COLORS, describeLabel, formatMm, parseMm } from '../label';
 import type {
   AdminUser,
   AppSettings,
@@ -17,13 +18,14 @@ import type {
   LabelConfig,
 } from '../types';
 
-type AdminTab = 'import' | 'audit' | 'users' | 'backup' | 'settings';
+type AdminTab = 'import' | 'audit' | 'users' | 'backup' | 'stickers' | 'settings';
 
 const ADMIN_TABS: { id: AdminTab; label: string }[] = [
   { id: 'import', label: 'Импорт Excel' },
   { id: 'audit', label: 'Аудит' },
   { id: 'users', label: 'Пользователи' },
   { id: 'backup', label: 'Бэкапы' },
+  { id: 'stickers', label: 'Стикеры' },
   { id: 'settings', label: 'Настройки' },
 ];
 
@@ -50,6 +52,7 @@ export function Admin() {
       {tab === 'audit' ? <AuditTab /> : null}
       {tab === 'users' ? <UsersTab /> : null}
       {tab === 'backup' ? <BackupTab /> : null}
+      {tab === 'stickers' ? <StickersTab /> : null}
       {tab === 'settings' ? <SettingsTab /> : null}
       <BuildInfo />
     </div>
@@ -443,17 +446,12 @@ function SettingsForm({ initial, onSaved }: { initial: AppSettings; onSaved: () 
   const [baseUrl, setBaseUrl] = useState(initial.baseUrl);
   const [timezoneValue, setTimezoneValue] = useState(initial.timezone);
   const [sessionTtlHours, setSessionTtlHours] = useState(String(initial.sessionTtlHours));
-  const [label, setLabel] = useState<LabelConfig>(initial.label);
   // Сервер предыдущей версии мог не присылать расписание копий: тогда показываем
   // предупреждение вместо падения с «белым экраном».
   const [backup, setBackup] = useState<BackupSchedule | null>(initial.backup?.schedule ?? null);
   const [error, setError] = useState<unknown>(null);
   const [saved, setSaved] = useState(false);
   const [busy, setBusy] = useState(false);
-
-  const updateLabel = (patchValue: Partial<LabelConfig>): void => {
-    setLabel((current) => ({ ...current, ...patchValue }));
-  };
 
   const save = async (): Promise<void> => {
     setBusy(true);
@@ -465,16 +463,6 @@ function SettingsForm({ initial, onSaved }: { initial: AppSettings; onSaved: () 
         baseUrl,
         timezone: timezoneValue,
         sessionTtlHours,
-        label: {
-          ...label,
-          widthMm: Number(label.widthMm),
-          heightMm: Number(label.heightMm),
-          cols: Number(label.cols),
-          rows: Number(label.rows),
-          marginTopMm: Number(label.marginTopMm),
-          marginLeftMm: Number(label.marginLeftMm),
-          gapMm: Number(label.gapMm),
-        },
       };
       if (backup) {
         payload.backup = {
@@ -494,24 +482,6 @@ function SettingsForm({ initial, onSaved }: { initial: AppSettings; onSaved: () 
       setBusy(false);
     }
   };
-
-  const numberField = (
-    key: keyof LabelConfig,
-    title: string,
-    min: number,
-    max: number,
-    hint?: string,
-  ) => (
-    <Field label={title} hint={hint}>
-      <input
-        type="number"
-        min={min}
-        max={max}
-        value={String(label[key])}
-        onChange={(event) => updateLabel({ [key]: Number(event.target.value) } as Partial<LabelConfig>)}
-      />
-    </Field>
-  );
 
   return (
     <div style={{ maxWidth: 860 }}>
@@ -536,55 +506,6 @@ function SettingsForm({ initial, onSaved }: { initial: AppSettings; onSaved: () 
               onChange={(event) => setSessionTtlHours(event.target.value)}
             />
           </Field>
-        </div>
-
-        <h2 style={{ marginTop: 8 }}>Этикетки</h2>
-        <div className="form-grid">
-          {numberField('widthMm', 'Ширина, мм', 20, 210)}
-          {numberField('heightMm', 'Высота, мм', 15, 297)}
-          {numberField('cols', 'Колонок', 1, 10)}
-          {numberField('rows', 'Строк', 1, 20)}
-          {numberField('marginTopMm', 'Отступ сверху, мм', 0, 60)}
-          {numberField('marginLeftMm', 'Отступ слева, мм', 0, 60)}
-          {numberField('gapMm', 'Промежуток, мм', 0, 20)}
-        </div>
-        <div className="row">
-          <label className="row small" style={{ gap: 6 }}>
-            <input
-              type="checkbox"
-              checked={label.showCode}
-              style={{ width: 'auto', minHeight: 'auto' }}
-              onChange={(event) => updateLabel({ showCode: event.target.checked })}
-            />
-            Код коробки
-          </label>
-          <label className="row small" style={{ gap: 6 }}>
-            <input
-              type="checkbox"
-              checked={label.showLocation}
-              style={{ width: 'auto', minHeight: 'auto' }}
-              onChange={(event) => updateLabel({ showLocation: event.target.checked })}
-            />
-            Место
-          </label>
-          <label className="row small" style={{ gap: 6 }}>
-            <input
-              type="checkbox"
-              checked={label.showLines}
-              style={{ width: 'auto', minHeight: 'auto' }}
-              onChange={(event) => updateLabel({ showLines: event.target.checked })}
-            />
-            Содержимое
-          </label>
-          <label className="row small" style={{ gap: 6 }}>
-            <input
-              type="checkbox"
-              checked={label.showUrl}
-              style={{ width: 'auto', minHeight: 'auto' }}
-              onChange={(event) => updateLabel({ showUrl: event.target.checked })}
-            />
-            Адрес ссылкой
-          </label>
         </div>
 
         <h2 style={{ marginTop: 8 }}>Резервные копии</h2>
@@ -689,6 +610,303 @@ function SettingsForm({ initial, onSaved }: { initial: AppSettings; onSaved: () 
         <div className="row">
           <Button variant="primary" onClick={save} disabled={busy}>
             {busy ? 'Сохраняем…' : 'Сохранить настройки'}
+          </Button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+type MmKey = 'widthMm' | 'heightMm' | 'marginTopMm' | 'marginLeftMm' | 'gapMm' | 'gridWidthMm';
+
+const MM_FIELDS: { key: MmKey; title: string; hint: string }[] = [
+  { key: 'widthMm', title: 'Ширина ячейки, мм', hint: '20–210' },
+  { key: 'heightMm', title: 'Высота ячейки, мм', hint: '15–297' },
+  { key: 'marginTopMm', title: 'Отступ сверху, мм', hint: '0–60' },
+  { key: 'marginLeftMm', title: 'Отступ слева, мм', hint: '0–60' },
+  { key: 'gapMm', title: 'Промежуток, мм', hint: '0–20' },
+];
+
+function StickersTab() {
+  const state = useFetch(
+    () => get<{ settings: AppSettings }>('/api/admin/settings'),
+    [],
+  );
+
+  if (state.loading) return <Spinner />;
+  if (state.error) return <ErrorBox error={state.error} onRetry={state.reload} />;
+
+  const settings = state.data?.settings;
+  if (!settings?.label) return <Empty>Настройки стикеров недоступны.</Empty>;
+
+  return <StickersForm initial={settings.label} onSaved={state.reload} />;
+}
+
+function StickersForm({ initial, onSaved }: { initial: LabelConfig; onSaved: () => void }) {
+  const { refresh } = useAuth();
+  const [mm, setMm] = useState<Record<MmKey, string>>({
+    widthMm: formatMm(initial.widthMm),
+    heightMm: formatMm(initial.heightMm),
+    marginTopMm: formatMm(initial.marginTopMm),
+    marginLeftMm: formatMm(initial.marginLeftMm),
+    gapMm: formatMm(initial.gapMm),
+    gridWidthMm: formatMm(initial.gridWidthMm),
+  });
+  const [cols, setCols] = useState(String(initial.cols));
+  const [rows, setRows] = useState(String(initial.rows));
+  const [show, setShow] = useState({
+    showCode: initial.showCode,
+    showLocation: initial.showLocation,
+    showLines: initial.showLines,
+    showUrl: initial.showUrl,
+  });
+  const [grid, setGrid] = useState({
+    gridEnabled: initial.gridEnabled ?? false,
+    gridColor: initial.gridColor ?? '#64748b',
+    gridTop: initial.gridTop ?? false,
+    gridRight: initial.gridRight ?? false,
+    gridBottom: initial.gridBottom ?? false,
+    gridLeft: initial.gridLeft ?? false,
+  });
+  const [error, setError] = useState<unknown>(null);
+  const [saved, setSaved] = useState(false);
+  const [busy, setBusy] = useState(false);
+
+  const staleServer = initial.gridEnabled === undefined;
+
+  const setMmValue = (key: MmKey, value: string): void => {
+    setMm((current) => ({ ...current, [key]: value }));
+  };
+
+  const preview: LabelConfig = {
+    ...initial,
+    widthMm: parseMm(mm.widthMm) ?? initial.widthMm,
+    heightMm: parseMm(mm.heightMm) ?? initial.heightMm,
+    marginTopMm: parseMm(mm.marginTopMm) ?? initial.marginTopMm,
+    marginLeftMm: parseMm(mm.marginLeftMm) ?? initial.marginLeftMm,
+    gapMm: parseMm(mm.gapMm) ?? initial.gapMm,
+    cols: Number(cols) || initial.cols,
+    rows: Number(rows) || initial.rows,
+    showCode: show.showCode,
+    showLocation: show.showLocation,
+    showLines: show.showLines,
+    showUrl: show.showUrl,
+    gridEnabled: grid.gridEnabled,
+    gridWidthMm: parseMm(mm.gridWidthMm) ?? initial.gridWidthMm,
+    gridColor: grid.gridColor,
+    gridTop: grid.gridTop,
+    gridRight: grid.gridRight,
+    gridBottom: grid.gridBottom,
+    gridLeft: grid.gridLeft,
+  };
+
+  const save = async (): Promise<void> => {
+    setError(null);
+    setSaved(false);
+
+    const numbers = {} as Record<MmKey, number>;
+    const keys: MmKey[] = [...MM_FIELDS.map((field) => field.key), 'gridWidthMm'];
+    for (const key of keys) {
+      const value = parseMm(mm[key]);
+      if (value === null) {
+        const title = MM_FIELDS.find((field) => field.key === key)?.title ?? 'Толщина линии, мм';
+        setError(new Error(`${title}: введите число, например 64,5`));
+        return;
+      }
+      numbers[key] = value;
+    }
+
+    setBusy(true);
+    try {
+      await patch('/api/admin/settings', {
+        label: {
+          widthMm: numbers.widthMm,
+          heightMm: numbers.heightMm,
+          cols: Number(cols),
+          rows: Number(rows),
+          marginTopMm: numbers.marginTopMm,
+          marginLeftMm: numbers.marginLeftMm,
+          gapMm: numbers.gapMm,
+          ...show,
+          gridWidthMm: numbers.gridWidthMm,
+          ...grid,
+        },
+      });
+      setSaved(true);
+      onSaved();
+      await refresh();
+    } catch (cause) {
+      setError(cause);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div style={{ maxWidth: 860 }}>
+      <div className="card stack">
+        {staleServer ? (
+          <Notice tone="warn">
+            Сервер прислал настройки без параметров сетки: обновлён только интерфейс. Перезапустите
+            службу командой <code>sudo systemctl restart sklad-baza</code> и обновите страницу.
+          </Notice>
+        ) : null}
+
+        <h2>Ячейки</h2>
+        <p className="muted small">
+          Размеры и отступы задаются в миллиметрах с точностью до десятых: можно вводить 64,5 или
+          64.5.
+        </p>
+        <div className="form-grid">
+          {MM_FIELDS.map((field) => (
+            <Field key={field.key} label={field.title} hint={field.hint}>
+              <input
+                inputMode="decimal"
+                value={mm[field.key]}
+                placeholder="64,5"
+                onChange={(event) => setMmValue(field.key, event.target.value)}
+              />
+            </Field>
+          ))}
+          <Field label="Колонок" hint="1–10">
+            <input
+              type="number"
+              min={1}
+              max={10}
+              value={cols}
+              onChange={(event) => setCols(event.target.value)}
+            />
+          </Field>
+          <Field label="Строк" hint="1–20">
+            <input
+              type="number"
+              min={1}
+              max={20}
+              value={rows}
+              onChange={(event) => setRows(event.target.value)}
+            />
+          </Field>
+        </div>
+
+        <h2 style={{ marginTop: 8 }}>Что печатать в стикере</h2>
+        <div className="row">
+          <label className="row small" style={{ gap: 6 }}>
+            <input
+              type="checkbox"
+              checked={show.showCode}
+              style={{ width: 'auto', minHeight: 'auto' }}
+              onChange={(event) => setShow({ ...show, showCode: event.target.checked })}
+            />
+            Код коробки
+          </label>
+          <label className="row small" style={{ gap: 6 }}>
+            <input
+              type="checkbox"
+              checked={show.showLocation}
+              style={{ width: 'auto', minHeight: 'auto' }}
+              onChange={(event) => setShow({ ...show, showLocation: event.target.checked })}
+            />
+            Место
+          </label>
+          <label className="row small" style={{ gap: 6 }}>
+            <input
+              type="checkbox"
+              checked={show.showLines}
+              style={{ width: 'auto', minHeight: 'auto' }}
+              onChange={(event) => setShow({ ...show, showLines: event.target.checked })}
+            />
+            Содержимое
+          </label>
+          <label className="row small" style={{ gap: 6 }}>
+            <input
+              type="checkbox"
+              checked={show.showUrl}
+              style={{ width: 'auto', minHeight: 'auto' }}
+              onChange={(event) => setShow({ ...show, showUrl: event.target.checked })}
+            />
+            Адрес ссылкой
+          </label>
+        </div>
+
+        <h2 style={{ marginTop: 8 }}>Сетка для ручной резки</h2>
+        <p className="muted small">
+          Тонкие линии между ячейками, чтобы разрезать единый лист. На экране всегда виден пунктирный
+          ориентир ячеек, а на печать попадает только включённая сетка.
+        </p>
+        <label className="row" style={{ gap: 8 }}>
+          <input
+            type="checkbox"
+            checked={grid.gridEnabled}
+            style={{ width: 'auto', minHeight: 'auto' }}
+            onChange={(event) => setGrid({ ...grid, gridEnabled: event.target.checked })}
+          />
+          Рисовать линии сетки при печати
+        </label>
+        <div className="form-grid">
+          <Field label="Толщина линии, мм" hint="0,1–2,0 с шагом 0,1">
+            <input
+              inputMode="decimal"
+              value={mm.gridWidthMm}
+              placeholder="0,1"
+              onChange={(event) => setMmValue('gridWidthMm', event.target.value)}
+            />
+          </Field>
+          <Field label="Цвет линий" hint={grid.gridColor}>
+            <div className="row" style={{ gap: 8 }}>
+              <input
+                type="color"
+                value={grid.gridColor}
+                onChange={(event) => setGrid({ ...grid, gridColor: event.target.value })}
+                style={{ width: 52, padding: 2 }}
+                aria-label="Цвет линий сетки"
+              />
+              {GRID_COLORS.map((preset) => (
+                <button
+                  key={preset.value}
+                  type="button"
+                  className={`swatch ${grid.gridColor.toLowerCase() === preset.value ? 'active' : ''}`.trim()}
+                  style={{ background: preset.value }}
+                  title={preset.title}
+                  aria-label={preset.title}
+                  onClick={() => setGrid({ ...grid, gridColor: preset.value })}
+                />
+              ))}
+            </div>
+          </Field>
+        </div>
+        <div className="row">
+          <span className="muted small">Внешние линии:</span>
+          {(
+            [
+              ['gridTop', 'сверху'],
+              ['gridRight', 'справа'],
+              ['gridBottom', 'снизу'],
+              ['gridLeft', 'слева'],
+            ] as const
+          ).map(([key, title]) => (
+            <label key={key} className="row small" style={{ gap: 6 }}>
+              <input
+                type="checkbox"
+                checked={grid[key]}
+                disabled={!grid.gridEnabled}
+                style={{ width: 'auto', minHeight: 'auto' }}
+                onChange={(event) => setGrid({ ...grid, [key]: event.target.checked })}
+              />
+              {title}
+            </label>
+          ))}
+        </div>
+
+        <p className="muted small">
+          Сейчас: {describeLabel(preview)}. Лист A4 210×297 мм, печать с полями «нет» и масштабом
+          100%.
+        </p>
+
+        {error ? <ErrorBox error={error} /> : null}
+        {saved ? <Notice tone="ok">Настройки стикеров сохранены.</Notice> : null}
+        <div className="row">
+          <Button variant="primary" onClick={save} disabled={busy}>
+            {busy ? 'Сохраняем…' : 'Сохранить настройки стикеров'}
           </Button>
         </div>
       </div>

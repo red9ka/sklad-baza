@@ -3,21 +3,27 @@ import { get } from '../api';
 import { useAuth } from '../auth';
 import { Button, Empty, ErrorBox, PageHeader, Spinner } from '../components/UI';
 import { useFetch } from '../hooks';
+import { DEFAULT_LABEL, describeLabel, labelGridLines } from '../label';
 import type { LabelConfig, LabelData } from '../types';
 
-const DEFAULT_LABEL: LabelConfig = {
-  widthMm: 64,
-  heightMm: 34,
-  cols: 3,
-  rows: 8,
-  marginTopMm: 4,
-  marginLeftMm: 5,
-  gapMm: 2,
-  showCode: true,
-  showLocation: true,
-  showLines: true,
-  showUrl: false,
-};
+/** Линии для ручной резки листа: тонкие штрихи между ячейками и, по выбору, по краям. */
+function LabelGrid({ config }: { config: LabelConfig }) {
+  return (
+    <svg className="label-grid" viewBox="0 0 210 297" aria-hidden="true">
+      {labelGridLines(config).map((line, index) => (
+        <line
+          key={`${line.x1}-${line.y1}-${line.x2}-${line.y2}-${index}`}
+          x1={line.x1}
+          y1={line.y1}
+          x2={line.x2}
+          y2={line.y2}
+          stroke={config.gridColor}
+          strokeWidth={config.gridWidthMm}
+        />
+      ))}
+    </svg>
+  );
+}
 
 export function Labels() {
   const [searchParams] = useSearchParams();
@@ -59,7 +65,7 @@ export function Labels() {
           title="Печать стикеров"
           subtitle={
             labels.length > 0
-              ? `Этикеток: ${labels.length} · листов: ${pages.length} · сетка ${config.cols}×${config.rows} · ${config.widthMm}×${config.heightMm} мм`
+              ? `Стикеров: ${labels.length} · листов: ${pages.length} · ${describeLabel(config)}`
               : 'Выберите коробки в списке, чтобы напечатать стикеры'
           }
           actions={
@@ -90,7 +96,8 @@ export function Labels() {
           <>
             <div className="no-print alert alert-info" style={{ marginBottom: 12 }}>
               В диалоге печати выберите A4, масштаб 100%, поля «нет». На листе{' '}
-              {config.cols * config.rows} этикеток. Размер и отступы настраиваются в админке.
+              {config.cols * config.rows} стикеров. Пунктирные рамки видны только на экране; линии для
+              резки печатаются, если включена сетка (админка → «Стикеры»).
             </div>
             {pages.map((pageLabels, pageIndex) => (
               <div
@@ -125,6 +132,7 @@ export function Labels() {
                 {Array.from({ length: Math.max(0, perPage - pageLabels.length) }).map((_, index) => (
                   <div className="sticker" key={`empty-${pageIndex}-${index}`} aria-hidden="true" />
                 ))}
+                {config.gridEnabled ? <LabelGrid config={config} /> : null}
               </div>
             ))}
           </>

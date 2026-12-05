@@ -20,6 +20,13 @@ export interface LabelConfig {
   showLocation: boolean;
   showLines: boolean;
   showUrl: boolean;
+  gridEnabled: boolean;
+  gridWidthMm: number;
+  gridColor: string;
+  gridTop: boolean;
+  gridRight: boolean;
+  gridBottom: boolean;
+  gridLeft: boolean;
 }
 
 export interface Meta {
